@@ -107,10 +107,11 @@ user32.PostThreadMessageW.argtypes = [
 user32.PostThreadMessageW.restype = wintypes.BOOL
 
 # Suffix bumps when WndProc changes (RegisterClassW 1410 keeps stale proc).
-_CLASS_BAR = "AiTestingCharterBar548"
-_CLASS_TRAY = "AiTestingCharterTray548"
-_CLASS_MSG = "AiTestingCharterMsg548"
-_CLASS_TIP = "AiTestingCharterTip548"
+_CLASS_BAR = "AiTestingCharterBar566"
+_CLASS_TRAY = "AiTestingCharterTray566"
+_CLASS_MSG = "AiTestingCharterMsg566"
+_CLASS_TIP = "AiTestingCharterTip566"
+_CLASS_PANEL = "AiTestingCharterPanel566"
 
 # Look 4 Compact side rail (Accepted). Under-ring Rejected (KAN-525).
 # Owner-drawn icons — no stock Win32 BUTTON chrome (Designer: cheap/outdated).
@@ -121,6 +122,36 @@ BTN_H = 44  # ≥40px hit targets
 BTN_GAP = 4
 MIN_TRAY_HWND_W = 40
 MIN_TRAY_HWND_H = 40
+# KAN-536 CR: Note (later Assist) expands a panel to the right of the icon rail.
+PANEL_W = 300
+PANEL_MIN_H = 320
+PANEL_PAD = 8
+PANEL_EDIT_H = 72
+PANEL_BTN_H = 28
+PANEL_GAP = 6
+IDC_NOTE_EDIT = 5361
+IDC_NOTE_SAVE = 5362
+IDC_NOTE_LIST = 5363
+IDC_NOTE_CLOSE = 5364
+ES_MULTILINE = 0x0004
+ES_AUTOVSCROLL = 0x0040
+ES_WANTRETURN = 0x1000
+WS_BORDER = 0x00800000
+WS_VSCROLL = 0x00200000
+WS_TABSTOP = 0x00010000
+BS_PUSHBUTTON = 0x00000000
+LBS_NOTIFY = 0x0001
+LBS_NOINTEGRALHEIGHT = 0x0100
+LB_ADDSTRING = 0x0180
+LB_RESETCONTENT = 0x0184
+WM_SETFONT = 0x0030
+WM_GETTEXT = 0x000D
+WM_GETTEXTLENGTH = 0x000E
+WM_SETTEXT = 0x000C
+WM_COMMAND = 0x0111
+BN_CLICKED = 0
+SW_SHOW = 5
+SW_RESTORE = 9
 
 # Verb order (expanded). Collapsed shows toggle only.
 _VERBS_EXPANDED = (
@@ -147,7 +178,7 @@ _VERB_TITLES = {
 _VERB_TIPS = {
     "toggle": "Collapse or expand this tray",
     "still": "Capture a still inside the frame",
-    "note": "Add a note — opens Manual note field",
+    "note": "Add a note — expands tray note panel",
     "pause": "Pause or resume recording",
     "assist": "Toggle AI assist (local drafts only)",
     "mist": "Toggle light mist inside the frame",
@@ -205,11 +236,22 @@ _assist_on = False
 _mist_on = False
 _verb_callback: Callable[[str], None] | None = None
 _geom_callback: Callable[[list[int]], None] | None = None
+_note_save_callback: Callable[[str], None] | None = None
+_note_open_callback: Callable[[], None] | None = None
 _cmd_q: queue.Queue = queue.Queue()
 _wndproc_tray_ref = None
 _wndproc_msg_ref = None
 _wndproc_bar_ref = None
 _wndproc_tip_ref = None
+_wndproc_panel_ref = None
+_panel_hwnd = 0
+_panel_edit = 0
+_panel_save = 0
+_panel_list = 0
+_panel_close = 0
+_note_open = False
+_note_items: list[str] = []
+_ui_font = 0
 _pen_cyan = 0
 _pen_muted = 0
 _pen_hot = 0
@@ -316,9 +358,34 @@ def _measure_tip_text(hdc: int, text: str) -> tuple[int, int]:
     return int(size.cx), int(size.cy)
 
 
+def _ensure_ui_font() -> None:
+    global _ui_font
+    if _ui_font:
+        return
+    _ui_font = int(
+        gdi32.CreateFontW(
+            -14,
+            0,
+            0,
+            0,
+            FW_SEMIBOLD,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_TT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,
+            DEFAULT_PITCH | FF_SWISS,
+            "Segoe UI",
+        )
+        or 0
+    )
+
+
 def _ensure_class() -> None:
     global _registered, _brush, _tray_brush, _wndproc_tray_ref, _wndproc_msg_ref
-    global _wndproc_bar_ref, _wndproc_tip_ref
+    global _wndproc_bar_ref, _wndproc_tip_ref, _wndproc_panel_ref
     global _pen_cyan, _pen_muted, _pen_hot
     global _brush_bg, _brush_cell, _brush_cell_hot, _brush_on
     if _registered:
@@ -334,10 +401,12 @@ def _ensure_class() -> None:
     _pen_muted = gdi32.CreatePen(PS_SOLID, 2, COL_MUTED)
     _pen_hot = gdi32.CreatePen(PS_SOLID, 2, COL_CYAN)
     _ensure_tip_font()
+    _ensure_ui_font()
     _wndproc_bar_ref = WNDPROC(_bar_wndproc)
     _wndproc_tray_ref = WNDPROC(_tray_wndproc)
     _wndproc_msg_ref = WNDPROC(_msg_wndproc)
     _wndproc_tip_ref = WNDPROC(_tip_wndproc)
+    _wndproc_panel_ref = WNDPROC(_panel_wndproc)
 
     def _reg(name: str, lpfn, bg) -> None:
         wc = WNDCLASSW()
@@ -355,6 +424,8 @@ def _ensure_class() -> None:
     _reg(_CLASS_MSG, ctypes.cast(_wndproc_msg_ref, ctypes.c_void_p), 0)
     tip_bg = gdi32.CreateSolidBrush(_rgb(12, 28, 40))
     _reg(_CLASS_TIP, ctypes.cast(_wndproc_tip_ref, ctypes.c_void_p), tip_bg)
+    panel_bg = gdi32.CreateSolidBrush(COL_BG)
+    _reg(_CLASS_PANEL, ctypes.cast(_wndproc_panel_ref, ctypes.c_void_p), panel_bg)
     _registered = True
 
 
@@ -742,14 +813,360 @@ def _tip_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
     return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
 
+def _destroy_note_panel_unlocked() -> None:
+    global _panel_hwnd, _panel_edit, _panel_save, _panel_list, _panel_close
+    if _panel_hwnd:
+        user32.DestroyWindow(_panel_hwnd)
+    _panel_hwnd = 0
+    _panel_edit = 0
+    _panel_save = 0
+    _panel_list = 0
+    _panel_close = 0
+
+
 def _destroy_tray_unlocked() -> None:
-    global _tray_hwnd, _tray_visible, _tray_hover
+    global _tray_hwnd, _tray_visible, _tray_hover, _note_open
     _hide_tip()
+    _destroy_note_panel_unlocked()
+    _note_open = False
     if _tray_hwnd:
         user32.DestroyWindow(_tray_hwnd)
     _tray_hwnd = 0
     _tray_visible = False
     _tray_hover = -1
+
+
+def _panel_height() -> int:
+    return max(PANEL_MIN_H, _tray_height(False))
+
+
+def _panel_geom_from_tray_rect(tray_rect: wintypes.RECT) -> tuple[int, int, int, int]:
+    """Place note panel immediately to the right of the icon rail (KAN-536 CR)."""
+    tw = int(tray_rect.right) - int(tray_rect.left)
+    x = int(tray_rect.left) + max(TRAY_W, tw) + PANEL_GAP
+    y = int(tray_rect.top)
+    return x, y, PANEL_W, _panel_height()
+
+
+def _get_window_text(hwnd: int) -> str:
+    if not hwnd:
+        return ""
+    n = int(user32.SendMessageW(hwnd, WM_GETTEXTLENGTH, 0, 0) or 0)
+    if n <= 0:
+        return ""
+    buf = ctypes.create_unicode_buffer(n + 1)
+    user32.SendMessageW(hwnd, WM_GETTEXT, n + 1, ctypes.byref(buf))
+    return buf.value or ""
+
+
+def _set_child_font(hwnd: int) -> None:
+    if hwnd and _ui_font:
+        user32.SendMessageW(hwnd, WM_SETFONT, _ui_font, 1)
+
+
+def _layout_note_panel_children(panel: int, width: int, height: int) -> None:
+    if not panel:
+        return
+    inner_w = max(40, width - 2 * PANEL_PAD)
+    x = PANEL_PAD
+    y = PANEL_PAD
+    # Close (right) + Save beside it.
+    close_w = 56
+    save_w = max(72, inner_w - close_w - 6)
+    if _panel_save:
+        user32.SetWindowPos(
+            _panel_save,
+            0,
+            x,
+            y,
+            save_w,
+            PANEL_BTN_H,
+            SWP_NOACTIVATE,
+        )
+    if _panel_close:
+        user32.SetWindowPos(
+            _panel_close,
+            0,
+            x + save_w + 6,
+            y,
+            close_w,
+            PANEL_BTN_H,
+            SWP_NOACTIVATE,
+        )
+    y += PANEL_BTN_H + 6
+    if _panel_edit:
+        user32.SetWindowPos(
+            _panel_edit,
+            0,
+            x,
+            y,
+            inner_w,
+            PANEL_EDIT_H,
+            SWP_NOACTIVATE,
+        )
+    y += PANEL_EDIT_H + 6
+    list_h = max(60, height - y - PANEL_PAD)
+    if _panel_list:
+        user32.SetWindowPos(
+            _panel_list,
+            0,
+            x,
+            y,
+            inner_w,
+            list_h,
+            SWP_NOACTIVATE,
+        )
+
+
+def _fill_note_list_unlocked() -> None:
+    if not _panel_list:
+        return
+    user32.SendMessageW(_panel_list, LB_RESETCONTENT, 0, 0)
+    for line in _note_items:
+        text = str(line or "").strip()
+        if not text:
+            continue
+        user32.SendMessageW(
+            _panel_list, LB_ADDSTRING, 0, ctypes.c_wchar_p(text[:240])
+        )
+
+
+def _create_note_panel_unlocked() -> dict[str, Any]:
+    """Native Note expand panel — edit + Save + session notes (KAN-536 CR)."""
+    global _panel_hwnd, _panel_edit, _panel_save, _panel_list, _panel_close
+    _destroy_note_panel_unlocked()
+    _ensure_class()
+    hinst = kernel32.GetModuleHandleW(None)
+    # Activatable — tester must type here while main app may be minimized.
+    hwnd = user32.CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+        _CLASS_PANEL,
+        "Charter Note",
+        WS_POPUP,
+        0,
+        0,
+        PANEL_W,
+        _panel_height(),
+        None,
+        None,
+        hinst,
+        None,
+    )
+    if not hwnd:
+        return {"status": "error", "error": "note_panel_create_failed"}
+    _panel_hwnd = int(hwnd)
+    style_edit = (
+        WS_CHILD
+        | WS_VISIBLE
+        | WS_BORDER
+        | WS_VSCROLL
+        | WS_TABSTOP
+        | ES_MULTILINE
+        | ES_AUTOVSCROLL
+        | ES_WANTRETURN
+    )
+    _panel_edit = int(
+        user32.CreateWindowExW(
+            0,
+            "EDIT",
+            "",
+            style_edit,
+            0,
+            0,
+            10,
+            10,
+            _panel_hwnd,
+            ctypes.c_void_p(IDC_NOTE_EDIT),
+            hinst,
+            None,
+        )
+        or 0
+    )
+    _panel_save = int(
+        user32.CreateWindowExW(
+            0,
+            "BUTTON",
+            "Save",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            0,
+            0,
+            10,
+            10,
+            _panel_hwnd,
+            ctypes.c_void_p(IDC_NOTE_SAVE),
+            hinst,
+            None,
+        )
+        or 0
+    )
+    _panel_close = int(
+        user32.CreateWindowExW(
+            0,
+            "BUTTON",
+            "Close",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            0,
+            0,
+            10,
+            10,
+            _panel_hwnd,
+            ctypes.c_void_p(IDC_NOTE_CLOSE),
+            hinst,
+            None,
+        )
+        or 0
+    )
+    style_list = (
+        WS_CHILD
+        | WS_VISIBLE
+        | WS_BORDER
+        | WS_VSCROLL
+        | LBS_NOTIFY
+        | LBS_NOINTEGRALHEIGHT
+    )
+    _panel_list = int(
+        user32.CreateWindowExW(
+            0,
+            "LISTBOX",
+            "",
+            style_list,
+            0,
+            0,
+            10,
+            10,
+            _panel_hwnd,
+            ctypes.c_void_p(IDC_NOTE_LIST),
+            hinst,
+            None,
+        )
+        or 0
+    )
+    for child in (_panel_edit, _panel_save, _panel_close, _panel_list):
+        _set_child_font(child)
+    _layout_note_panel_children(_panel_hwnd, PANEL_W, _panel_height())
+    _fill_note_list_unlocked()
+    return {"status": "ok", "hwnd": _panel_hwnd}
+
+
+def _place_note_panel_unlocked() -> dict[str, Any]:
+    if not _note_open:
+        if _panel_hwnd:
+            user32.ShowWindow(_panel_hwnd, SW_HIDE)
+        return {"status": "ok", "note_open": False}
+    if not _tray_hwnd:
+        return {"status": "error", "error": "no_tray"}
+    if not _panel_hwnd:
+        created = _create_note_panel_unlocked()
+        if created.get("status") != "ok":
+            return created
+    rect = wintypes.RECT()
+    if not user32.GetWindowRect(_tray_hwnd, ctypes.byref(rect)):
+        return {"status": "error", "error": "tray_rect_failed"}
+    x, y, w, h = _panel_geom_from_tray_rect(rect)
+    user32.SetWindowPos(
+        _panel_hwnd,
+        HWND_TOPMOST,
+        x,
+        y,
+        w,
+        h,
+        SWP_SHOWWINDOW,
+    )
+    _layout_note_panel_children(_panel_hwnd, w, h)
+    user32.ShowWindow(_panel_hwnd, SW_SHOW)
+    if _panel_edit:
+        user32.SetForegroundWindow(_panel_hwnd)
+        user32.SetFocus(_panel_edit)
+    return {
+        "status": "ok",
+        "note_open": True,
+        "geometry": {"x": x, "y": y, "width": w, "height": h},
+        "hwnd": _panel_hwnd,
+    }
+
+
+def _toggle_note_panel_unlocked(force: bool | None = None) -> dict[str, Any]:
+    global _note_open
+    if _tray_collapsed:
+        _note_open = False
+        _destroy_note_panel_unlocked()
+        return {"status": "ok", "note_open": False, "reason": "collapsed"}
+    if force is None:
+        _note_open = not _note_open
+    else:
+        _note_open = bool(force)
+    if not _note_open:
+        if _panel_hwnd:
+            user32.ShowWindow(_panel_hwnd, SW_HIDE)
+        return {"status": "ok", "note_open": False}
+    placed = _place_note_panel_unlocked()
+    return placed if isinstance(placed, dict) else {"status": "ok", "note_open": True}
+
+
+def _fire_note_save() -> None:
+    text = _get_window_text(_panel_edit).strip()
+    cb = _note_save_callback
+    if cb is None:
+        return
+    try:
+        threading.Thread(
+            target=cb, args=(text,), name="charter-note-save", daemon=True
+        ).start()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _fire_note_opened() -> None:
+    cb = _note_open_callback
+    if cb is None:
+        return
+    try:
+        threading.Thread(
+            target=cb, args=(), name="charter-note-open", daemon=True
+        ).start()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _panel_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
+    if msg == WM_ERASEBKGND:
+        return 1
+    if msg == WM_PAINT:
+        ps = PAINTSTRUCT()
+        hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+        if hdc:
+            rect = wintypes.RECT()
+            user32.GetClientRect(hwnd, ctypes.byref(rect))
+            if _brush_bg:
+                user32.FillRect(hdc, ctypes.byref(rect), _brush_bg)
+            # Thin cyan frame so panel reads as Look 4 chrome.
+            if _pen_cyan:
+                gdi32.SelectObject(hdc, _pen_cyan)
+                gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
+                gdi32.Rectangle(
+                    hdc,
+                    int(rect.left),
+                    int(rect.top),
+                    int(rect.right),
+                    int(rect.bottom),
+                )
+            user32.EndPaint(hwnd, ctypes.byref(ps))
+        return 0
+    if msg == WM_COMMAND:
+        ctrl_id = int(wparam) & 0xFFFF
+        notify = (int(wparam) >> 16) & 0xFFFF
+        if notify == BN_CLICKED:
+            if ctrl_id == IDC_NOTE_SAVE:
+                _fire_note_save()
+                return 0
+            if ctrl_id == IDC_NOTE_CLOSE:
+                with _lock:
+                    _toggle_note_panel_unlocked(False)
+                return 0
+        return 0
+    if msg == WM_DESTROY:
+        return 0
+    return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
 
 def _tray_verbs() -> tuple[str, ...]:
@@ -971,6 +1388,7 @@ def _place_tray_unlocked(
         monitors=mons,
         side=_tray_side,
         collapsed=_tray_collapsed,
+        note_open=_note_open,
     )
     _tray_side = normalize_tray_side(geom.get("side") or _tray_side)
     user32.SetWindowPos(
@@ -997,6 +1415,11 @@ def _place_tray_unlocked(
             "geometry": geom,
             "rect": [rect.left, rect.top, rect.right, rect.bottom],
         }
+    panel_out: dict[str, Any] = {"note_open": False}
+    if _note_open and not _tray_collapsed:
+        panel_out = _place_note_panel_unlocked()
+    elif _panel_hwnd:
+        user32.ShowWindow(_panel_hwnd, SW_HIDE)
     return {
         "status": "ok",
         "geometry": geom,
@@ -1005,10 +1428,25 @@ def _place_tray_unlocked(
         "hwnd": _tray_hwnd,
         "host": "native_toolwindow",
         "glued": True,
+        "note_open": bool(_note_open),
+        "panel": panel_out,
     }
 
 
 def _fire_verb(verb: str) -> None:
+    # KAN-536 CR: Note toggles the expand panel on the ring thread — do not
+    # route primary Note UX through the Manual App window.
+    if verb == "note":
+        with _lock:
+            out = _toggle_note_panel_unlocked()
+        if out.get("note_open"):
+            _fire_note_opened()
+        return
+    if verb == "toggle":
+        # Collapsing the rail closes any expand panel.
+        with _lock:
+            if _note_open:
+                _toggle_note_panel_unlocked(False)
     cb = _verb_callback
     if cb is None:
         return
@@ -1220,6 +1658,75 @@ def ensure_ring_thread() -> None:
 def set_verb_callback(cb: Callable[[str], None] | None) -> None:
     global _verb_callback
     _verb_callback = cb
+
+
+def set_note_callbacks(
+    *,
+    on_open: Callable[[], None] | None = None,
+    on_save: Callable[[str], None] | None = None,
+) -> None:
+    """Host loads notes on open; saves text from the expand panel (KAN-536)."""
+    global _note_open_callback, _note_save_callback
+    _note_open_callback = on_open
+    _note_save_callback = on_save
+
+
+def set_note_panel_notes(notes: list[Any] | None) -> dict[str, Any]:
+    """Replace the expand-panel history list (newest last)."""
+    global _note_items
+    items: list[str] = []
+    for raw in notes or []:
+        if isinstance(raw, dict):
+            text = str(raw.get("text") or "").strip()
+            at = str(raw.get("at") or "").strip()
+            if text and at:
+                items.append(f"{at[:19]}  {text}")
+            elif text:
+                items.append(text)
+        else:
+            text = str(raw or "").strip()
+            if text:
+                items.append(text)
+    # Show newest first in the listbox.
+    items = list(reversed(items))
+
+    def _do() -> dict[str, Any]:
+        global _note_items
+        with _lock:
+            _note_items = items
+            _fill_note_list_unlocked()
+        return {"status": "ok", "count": len(items), "note_open": bool(_note_open)}
+
+    ensure_ring_thread()
+    return _run_on_ring(_do) or {"status": "ok", "count": len(items)}
+
+
+def clear_note_panel_input() -> dict[str, Any]:
+    def _do() -> dict[str, Any]:
+        with _lock:
+            if _panel_edit:
+                user32.SendMessageW(
+                    _panel_edit, WM_SETTEXT, 0, ctypes.c_wchar_p("")
+                )
+                user32.SetFocus(_panel_edit)
+        return {"status": "ok"}
+
+    ensure_ring_thread()
+    return _run_on_ring(_do) or {"status": "ok"}
+
+
+def toggle_note_panel(open: bool | None = None) -> dict[str, Any]:
+    """Open/close/toggle the Note expand panel beside the tray."""
+
+    def _do() -> dict[str, Any]:
+        with _lock:
+            return _toggle_note_panel_unlocked(open)
+
+    ensure_ring_thread()
+    out = _run_on_ring(_do)
+    if isinstance(out, dict) and out.get("note_open"):
+        _fire_note_opened()
+    return out if isinstance(out, dict) else {"status": "error", "error": "toggle_failed"}
 
 
 def set_geom_callback(cb: Callable[[list[int]], None] | None) -> None:
@@ -1435,6 +1942,8 @@ def tray_state() -> dict[str, Any]:
             "pause": _pause_on,
             "assist": _assist_on,
             "mist": _mist_on,
+            "note_open": bool(_note_open),
+            "panel_hwnd": int(_panel_hwnd or 0),
             "host": "native_toolwindow",
         }
 
@@ -1484,12 +1993,14 @@ def dock_geom_for_bbox(
     monitors: list[dict[str, Any]] | None = None,
     side: str = "east",
     collapsed: bool = False,
-    note_open: bool = False,  # noqa: ARG001 — OOS note-sheet HWND (KAN-525)
+    note_open: bool = False,
 ) -> dict[str, Any]:
     """Look 4 Compact *side* rail geometry (KAN-525). Under-ring Rejected.
 
     KAN-530: always glue x to the hole edge — never clamp tray to a distant
     work-area edge (that was the detached-floating-tray bug).
+    KAN-536: note_open expands a sibling panel to the right of the icon rail
+    (panel geom computed at place time from the tray rect).
     """
     from plans.charter_float import _primary_work
 
@@ -1540,7 +2051,7 @@ def dock_geom_for_bbox(
         "height": height,
         "side": side_n,
         "collapsed": bool(collapsed),
-        "note_open": False,
+        "note_open": bool(note_open) and not bool(collapsed),
         "placement": "side",
         "host": "native_toolwindow",
     }

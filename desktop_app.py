@@ -28,7 +28,7 @@ from plans.charter_snap import list_snap_targets, virtual_desktop_from_monitors
 
 HOST = "127.0.0.1"
 PORT = 8765
-DESK_V = "desk165"
+DESK_V = "desk166"
 URL = f"http://{HOST}:{PORT}/ui/desktop/index.html?v={DESK_V}"
 HEALTH = f"http://{HOST}:{PORT}/health"
 API = f"http://{HOST}:{PORT}/api"
@@ -39,58 +39,6 @@ _float_session_id = ""
 _tray_side = "east"
 _tray_collapsed = False
 _paused = False
-
-
-def _focus_main_window() -> None:
-    """Bring the product desktop window forward (KAN-536 Note affordance).
-
-    pywebview: Window.restore / show + native.Handle (WinForms) — Context7
-    /r0x0r/pywebview Window API. SetForegroundWindow needs attach dance on Win.
-    """
-    win = _main_window
-    if win is None:
-        return
-    try:
-        win.restore()
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        win.show()
-    except Exception:  # noqa: BLE001
-        pass
-    hwnd = 0
-    try:
-        native = getattr(win, "native", None)
-        handle = getattr(native, "Handle", None) if native is not None else None
-        if handle is not None:
-            hwnd = int(handle)
-    except Exception:  # noqa: BLE001
-        hwnd = 0
-    if not hwnd:
-        return
-    try:
-        import ctypes
-
-        user32 = ctypes.windll.user32
-        kernel32 = ctypes.windll.kernel32
-        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-        fg = user32.GetForegroundWindow()
-        pid_fg = ctypes.c_ulong(0)
-        pid_target = ctypes.c_ulong(0)
-        tid_fg = user32.GetWindowThreadProcessId(fg, ctypes.byref(pid_fg)) if fg else 0
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_target))
-        tid_self = kernel32.GetCurrentThreadId()
-        attached = False
-        if tid_fg and tid_fg != tid_self:
-            attached = bool(user32.AttachThreadInput(tid_self, tid_fg, True))
-        try:
-            user32.BringWindowToTop(hwnd)
-            user32.SetForegroundWindow(hwnd)
-        finally:
-            if attached:
-                user32.AttachThreadInput(tid_self, tid_fg, False)
-    except Exception:  # noqa: BLE001
-        pass
 
 
 def _serve() -> None:
@@ -239,6 +187,93 @@ def _on_ring_geom(bbox: list[int]) -> None:
         pass
 
 
+def _session_id_or_open() -> str:
+    sid = str(_float_session_id or "")
+    if sid:
+        return sid
+    open_data = _api_json("GET", "/manual-sessions/open")
+    sess = (open_data or {}).get("session") or {}
+    return str(sess.get("id") or "")
+
+
+def _on_note_panel_open() -> None:
+    """KAN-536 CR: load session notes into the tray expand panel."""
+    sid = _session_id_or_open()
+    if not sid:
+        try:
+            ring.flash_tip("Note failed — no open session")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            ring.toggle_note_panel(False)
+        except Exception:  # noqa: BLE001
+            pass
+        return
+    data = _api_json("GET", f"/manual-sessions/{sid}")
+    sess = (data or {}).get("session") or {}
+    notes = sess.get("notes") if isinstance(sess, dict) else None
+    try:
+        ring.set_note_panel_notes(notes if isinstance(notes, list) else [])
+    except Exception:  # noqa: BLE001
+        pass
+    _emit_float_event(
+        "note",
+        sid,
+        status="ok",
+        message="Note panel open — type beside the tray",
+    )
+
+
+def _on_note_panel_save(text: str) -> None:
+    """Save from native Note expand panel (does not need Manual window)."""
+    sid = _session_id_or_open()
+    body = str(text or "").strip()
+    if not sid:
+        try:
+            ring.flash_tip("Note failed — no open session")
+        except Exception:  # noqa: BLE001
+            pass
+        return
+    if not body:
+        try:
+            ring.flash_tip("Type a note first")
+        except Exception:  # noqa: BLE001
+            pass
+        return
+    out = _api_json(
+        "POST",
+        f"/manual-sessions/{sid}/notes",
+        {"text": body},
+    )
+    if (out or {}).get("status") != "ok":
+        msg = str(
+            (out or {}).get("message")
+            or (out or {}).get("error")
+            or "Note failed"
+        )[:120]
+        try:
+            ring.flash_tip(msg)
+        except Exception:  # noqa: BLE001
+            pass
+        _emit_float_event("note", sid, status="error", message=msg)
+        return
+    sess = (out or {}).get("session") or {}
+    notes = sess.get("notes") if isinstance(sess, dict) else []
+    n = len(notes) if isinstance(notes, list) else 0
+    try:
+        ring.set_note_panel_notes(notes if isinstance(notes, list) else [])
+        ring.clear_note_panel_input()
+        ring.flash_tip(f"Note saved · {n}", ms=1600)
+    except Exception:  # noqa: BLE001
+        pass
+    _emit_float_event(
+        "note",
+        sid,
+        status="ok",
+        message=f"Note saved · {n} notes",
+    )
+
+
 def _on_tray_verb(verb: str) -> None:
     """Native tray button → session actions (runs on worker thread)."""
     global _paused, _tray_collapsed, _float_visible
@@ -273,18 +308,6 @@ def _on_tray_verb(verb: str) -> None:
                     "",
                     status="error",
                     message="Still failed — no open session",
-                )
-            elif v == "note":
-                msg = "Note failed — no open session"
-                try:
-                    ring.flash_tip(msg)
-                except Exception:  # noqa: BLE001
-                    pass
-                _emit_float_event(
-                    "note_focus",
-                    "",
-                    status="error",
-                    message=msg,
                 )
             return
 
@@ -379,21 +402,8 @@ def _on_tray_verb(verb: str) -> None:
                     pass
         return
 
-    if v == "note":
-        # KAN-536: note-sheet HWND still OOS — open Manual chip note row,
-        # bring product window forward, flash tip so click is never silent.
-        _focus_main_window()
-        _emit_float_event(
-            "note_focus",
-            sid,
-            status="ok",
-            message="Type a note in Manual",
-        )
-        try:
-            ring.flash_tip("Type note in Manual", ms=1800)
-        except Exception:  # noqa: BLE001
-            pass
-        return
+    # Note verb is handled on the ring thread (expand panel) — see
+    # ring.set_note_callbacks / _on_note_panel_*.
 
     if v == "assist":
         st = ring.tray_state()
@@ -733,6 +743,10 @@ def main() -> int:
         ring.ensure_ring_thread()
         ring.set_verb_callback(_on_tray_verb)
         ring.set_geom_callback(_on_ring_geom)
+        ring.set_note_callbacks(
+            on_open=_on_note_panel_open,
+            on_save=_on_note_panel_save,
+        )
     except Exception as exc:  # noqa: BLE001
         print(f"NOTE: charter ring init deferred ({exc})", flush=True)
 

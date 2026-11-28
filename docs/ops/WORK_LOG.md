@@ -7,18 +7,18 @@
 
 | Field | Value |
 |-------|--------|
-| **Status** | open — awaiting Designer Note confirm on **desk165** |
-| **Jira story** | **KAN-536** (Bug — tray Note appears to do nothing) |
-| **Start task** | Human KAN-537 on desk165 → Done 536/537. Then Pause **538**→…→ Cancel **546**. Then **KAN-510**. Do **not** start voice / FR-MAN-2. |
+| **Status** | open — awaiting Designer Note **tray-expand panel** confirm on **desk166** |
+| **Jira story** | **KAN-536** (Bug — tray Note; CR: expand panel beside rail) |
+| **Start task** | Human KAN-537 on desk166 → Done 536/537. Then Pause **538**→…→ Cancel **546**. Then **KAN-510**. Do **not** start voice / FR-MAN-2. |
 | **Epic** | **KAN-383** GAP-CR (Charter UX) |
 | **Roadmap ID** | GAP-CR |
-| **Spec** | FR-MAN-1 snip + Look 4 tray verbs |
+| **Spec** | FR-MAN-1 + tray expand panels CR (Note first; Assist later) |
 | **Git** | `main` |
 | **Test ticket** | **KAN-537**; then 539/541/543/545/547; then **KAN-513**/514 with **KAN-510**/511 |
-| **Shipped** | Note fix agent-ready (**desk165**, await human); tip **548**/549 Done (**desk164**); view still **550**/551 Done; Still **534**/535 Done; tips size **532**/533 Done; glue/resize **530**/528 Done |
-| **Queued** | Tray Note **KAN-536** (confirm) → Pause **538** → Assist **540** → Mist **542** → End **544** → Cancel **546**; then **KAN-510**/511; stubs **KAN-390**, compliance **KAN-392** |
+| **Shipped** | Note tray-expand panel agent-ready (**desk166**, await human); tip **548**/549 Done; view **550**/551 Done; Still **534**/535 Done; tips **532**/533 Done; glue/resize **530**/528 Done |
+| **Queued** | Tray Note **KAN-536** (confirm) → Pause **538** → Assist **540** (same expand pattern later) → Mist **542** → End **544** → Cancel **546**; then **KAN-510**/511 |
 | **Deferred** | **KAN-81**/82 voice; **FR-MAN-2** live circles; full CI OAuth / H3 share |
-| **Next / Shipped** | Designer confirms Note on desk165 → Done **536**/537 → Pick up **KAN-538**. Do **not** start voice / FR-MAN-2. |
+| **Next / Shipped** | Designer confirms Note panel on desk166 → Done **536**/537 → Pick up **KAN-538**. Do **not** start voice / FR-MAN-2. |
 
 When the user says **“pick up where we left off”** / **“continue”**: read this Active slice table. If Status is **deferred**, do **not** code that story. Otherwise open the Jira story description and start coding that story immediately (no long rediscovery).
 
@@ -39,6 +39,14 @@ When the user says **“pick up where we left off”** / **“continue”**: rea
 ---
 
 ## Log
+
+### 2026-11-28 — KAN-536 CR — Tray Note expand panel (desk166)
+- **Agent/chat:** Cursor IDE Agent — Designer CR: Note must expand beside tray (not Manual)
+- **Done:** Spec CR on FR-MAN-1 (tray expand panels; Assist later). Native TOOLWINDOW panel to the right of icon rail: multiline edit, Save, Close, session notes list. Note verb toggles panel on ring thread; host loads/saves via API. Manual chip remains backup only. Cache-bust **desk166**.
+- **Files:** `docs/FUNCTIONAL_SPEC.md`, `plans/charter_ring_native.py`, `desktop_app.py`, `ui/desktop/index.html`, `tests/test_charter_float.py` (+ desk166 sweep), ops docs
+- **Verify:** pytest charter_float + manual_ia + trustworthy — 23 passed; native smoke open/list/close ok. **Human KAN-537** required on desk166.
+- **Jira:** CR + Fix comments on **KAN-536**/537 (yes); not Done until human confirm
+- **Next:** Designer desk166 Note panel → Done 536/537 → **KAN-538** Pause
 
 ### 2026-11-28 — KAN-536 — Tray Note visible affordance (desk165)
 - **Agent/chat:** Cursor IDE Agent — pick up Active KAN-536

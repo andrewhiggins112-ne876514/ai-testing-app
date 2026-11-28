@@ -300,19 +300,19 @@ class CharterFloatSessionTests(unittest.TestCase):
 
 
 class CharterFloatUiMarkersTests(unittest.TestCase):
-    def test_desktop_float_markers_desk165(self) -> None:
+    def test_desktop_float_markers_desk166(self) -> None:
         html = (ROOT / "ui" / "desktop" / "index.html").read_text(encoding="utf-8")
         desk = (ROOT / "desktop_app.py").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "desktop" / "desktop.js").read_text(encoding="utf-8")
-        self.assertIn("desk165", html)
-        self.assertIn("desk165", desk)
-        self.assertIn("DESK_V = \"desk165\"", desk)
-        # KAN-536 Note: open chip note row + bring main window forward.
-        self.assertIn("_focus_main_window", desk)
-        self.assertIn('v == "note"', desk)
-        self.assertIn("Type note in Manual", desk)
-        self.assertIn("Type a note in Manual", desk)
+        self.assertIn("desk166", html)
+        self.assertIn("desk166", desk)
+        self.assertIn("DESK_V = \"desk166\"", desk)
+        # KAN-536 CR: native tray Note expand panel (not Manual-primary).
+        self.assertIn("set_note_callbacks", desk)
+        self.assertIn("_on_note_panel_open", desk)
+        self.assertIn("_on_note_panel_save", desk)
         self.assertIn("Note failed — no open session", desk)
+        self.assertIn("Note panel open", desk)
         self.assertIn("native_toolwindow", desk)
         self.assertIn("g_tray_look4", desk)
         self.assertIn("charter_float_set_tray", desk)
@@ -337,14 +337,18 @@ class CharterFloatUiMarkersTests(unittest.TestCase):
         self.assertIn("captureStillFromManualChip", js)
         self.assertIn("addNoteFromManualChip", js)
         self.assertIn("syncManualEndVisible", js)
-        self.assertIn("note_focus", js)
-        # KAN-536: note_focus must unhide chip note row before focus.
-        note_ev = js.split('if (ev === "note_focus")', 1)[1].split(
-            'if ((ev === "still" || ev === "note")', 1
-        )[0]
-        self.assertIn("manualSessionChipNoteRow.hidden = false", note_ev)
-        self.assertIn("Type a note — Enter saves", note_ev)
+        self.assertIn("note_focus", js)  # chip backup path only
+        # Chip backup may still unhide note row; primary is native panel.
         self.assertIn("KAN-536", js)
+        ring_src_early = (ROOT / "plans" / "charter_ring_native.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("_CLASS_PANEL", ring_src_early)
+        self.assertIn("toggle_note_panel", ring_src_early)
+        self.assertIn("set_note_panel_notes", ring_src_early)
+        self.assertIn("PANEL_W", ring_src_early)
+        self.assertIn("IDC_NOTE_SAVE", ring_src_early)
+        self.assertIn("expands tray note panel", ring_src_early)
         # Resume stays available while session open (not gated on float-active).
         resume_fn = js.split("function setManualResumeUi", 1)[1].split(
             "function showManualSessionChip", 1
@@ -400,7 +404,8 @@ class CharterFloatUiMarkersTests(unittest.TestCase):
         # KAN-548 on-overlay flash + KAN-550 open/view still.
         self.assertIn("flash_tip", ring_src)
         self.assertIn("TIP_FLASH_TIMER_ID", ring_src)
-        self.assertIn("AiTestingCharterTip548", ring_src)
+        self.assertIn("AiTestingCharterTip566", ring_src)
+        self.assertIn("AiTestingCharterPanel566", ring_src)
         self.assertIn("ring.flash_tip", desk)
         # KAN-548: tip must run after chrome restore (not mid destroy_side_tray).
         self.assertIn("tip_flash", desk)
@@ -415,8 +420,13 @@ class CharterFloatUiMarkersTests(unittest.TestCase):
         self.assertIn("stills/{still_id}/file", main_src)
         self.assertIn("still_file_path", (ROOT / "plans" / "manual_session.py").read_text(encoding="utf-8"))
         self.assertIn("manual-still-preview", (ROOT / "ui" / "desktop" / "desktop.css").read_text(encoding="utf-8"))
-        # Owner-drawn Look 4 icons — no stock Win32 BUTTON chrome.
-        self.assertNotIn('"BUTTON"', ring_src)
+        # Owner-drawn Look 4 icons — no stock Win32 BUTTON chrome on the icon rail.
+        # Note expand panel may use BUTTON for Save/Close (KAN-536 CR).
+        tray_create = ring_src.split("def _create_tray_unlocked", 1)[1].split(
+            "def _create_note_panel_unlocked", 1
+        )[0]
+        self.assertNotIn('"BUTTON"', tray_create)
+        self.assertIn('"BUTTON"', ring_src)  # Save/Close on note panel
         # Under-ring must not remain the product placement lock.
         self.assertNotIn('"placement": "under_ring"', ring_src)
         # Manual UX: Start must not closeArea; library reopen must not toggle-close.
