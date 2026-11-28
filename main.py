@@ -311,6 +311,7 @@ class ManualSessionSnapRequest(BaseModel):
 class ManualSessionTogglesRequest(BaseModel):
     agent_assist: bool | None = None
     armed_mist: bool | None = None
+    paused: bool | None = None
 
 
 class ManualSessionNoteRequest(BaseModel):
@@ -2178,6 +2179,7 @@ async def post_manual_session_toggles(
         session_id,
         agent_assist=req.agent_assist,
         armed_mist=req.armed_mist,
+        paused=req.paused,
     )
 
 

@@ -83,6 +83,7 @@ class ManualSessionStoreTests(unittest.TestCase):
         toggled = ms.update_session_toggles(sid, agent_assist=True, armed_mist=True)
         self.assertTrue(toggled["session"]["agent_assist"])
         self.assertTrue(toggled["session"]["armed_mist"])
+        self.assertFalse(toggled["session"].get("paused"))
         # KAN-285: notes never echo as AI drafts mid-session
         note2 = ms.add_note(sid, "With assist")
         self.assertEqual(note2["session"]["assist_drafts"], [])
@@ -91,6 +92,15 @@ class ManualSessionStoreTests(unittest.TestCase):
         off = ms.update_session_toggles(sid, agent_assist=False)
         self.assertEqual(off["session"]["assist_drafts"], [])
         self.assertEqual(off["session"]["assist_status"], "off")
+
+        # KAN-538: pause toggle + Still blocked while paused.
+        paused = ms.update_session_toggles(sid, paused=True)
+        self.assertTrue(paused["session"]["paused"])
+        blocked = ms.attach_still(sid, screen_bbox=[10, 10, 110, 110])
+        self.assertEqual(blocked["status"], "error")
+        self.assertEqual(blocked["error"], "session_paused")
+        resumed = ms.update_session_toggles(sid, paused=False)
+        self.assertFalse(resumed["session"]["paused"])
 
     def test_end_propose_confirm_cancel_writes_nothing_to_jira(self):
         started = ms.start_session(
@@ -206,14 +216,14 @@ class ManualSessionApiAndUiTests(unittest.TestCase):
         ).json()
         self.assertFalse(cancel["writes_jira"])
 
-    def test_desktop_charter_frame_markers_desk166(self):
+    def test_desktop_charter_frame_markers_desk167(self):
         html = (ROOT / "ui" / "desktop" / "index.html").read_text(encoding="utf-8")
         css = (ROOT / "ui" / "desktop" / "desktop.css").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "desktop" / "desktop.js").read_text(encoding="utf-8")
         desk = (ROOT / "desktop_app.py").read_text(encoding="utf-8")
 
-        self.assertIn("desk166", html)
-        self.assertIn("desk166", desk)
+        self.assertIn("desk167", html)
+        self.assertIn("desk167", desk)
         self.assertIn('data-charter-frame="1"', html)
         self.assertIn('data-charter-mvp="1"', html)
         self.assertIn('data-manual-start="1"', html)

@@ -28,7 +28,7 @@ from plans.charter_snap import list_snap_targets, virtual_desktop_from_monitors
 
 HOST = "127.0.0.1"
 PORT = 8765
-DESK_V = "desk166"
+DESK_V = "desk167"
 URL = f"http://{HOST}:{PORT}/ui/desktop/index.html?v={DESK_V}"
 HEALTH = f"http://{HOST}:{PORT}/health"
 API = f"http://{HOST}:{PORT}/api"
@@ -291,11 +291,6 @@ def _on_tray_verb(verb: str) -> None:
         )
         return
 
-    if v == "pause":
-        _paused = not _paused
-        ring.set_toggle_flags(pause=_paused)
-        return
-
     if not sid:
         # Try open session from API.
         open_data = _api_json("GET", "/manual-sessions/open")
@@ -309,7 +304,63 @@ def _on_tray_verb(verb: str) -> None:
                     status="error",
                     message="Still failed — no open session",
                 )
+            elif v == "pause":
+                # KAN-538: never silent — tip + Manual status.
+                msg = "Pause failed — no open session"
+                try:
+                    ring.flash_tip(msg)
+                except Exception:  # noqa: BLE001
+                    pass
+                _emit_float_event(
+                    "pause",
+                    "",
+                    status="error",
+                    message=msg,
+                )
             return
+
+    if v == "pause":
+        # KAN-538: API + tray on-state + tip + Manual status (not icon-only).
+        nxt = not _paused
+        out = _api_json(
+            "POST",
+            f"/manual-sessions/{sid}/toggles",
+            {"paused": nxt},
+        )
+        if (out or {}).get("status") != "ok":
+            msg = (
+                (out or {}).get("message")
+                or (out or {}).get("error")
+                or "Pause failed"
+            )
+            try:
+                ring.flash_tip(str(msg)[:80])
+            except Exception:  # noqa: BLE001
+                pass
+            _emit_float_event(
+                "pause",
+                sid,
+                status="error",
+                message=str(msg)[:160],
+            )
+            return
+        sess = (out or {}).get("session") or {}
+        if isinstance(sess, dict) and "paused" in sess:
+            nxt = bool(sess.get("paused"))
+        _paused = bool(nxt)
+        ring.set_toggle_flags(pause=_paused)
+        if _paused:
+            tip = "Paused"
+            msg = "Paused — Still blocked until Resume"
+        else:
+            tip = "Recording"
+            msg = "Recording — session resumed"
+        try:
+            ring.flash_tip(tip, ms=1800)
+        except Exception:  # noqa: BLE001
+            pass
+        _emit_float_event("pause", sid, status="ok", message=msg)
+        return
 
     if v == "still":
         # KAN-534: never silent — Manual status must show success or failure.
@@ -511,9 +562,9 @@ class DesktopApi:
         sess = session if isinstance(session, dict) else {}
         _float_session_id = str(sess.get("id") or "")
         _tray_collapsed = False
-        _paused = False
+        _paused = bool(sess.get("paused"))
         ring.set_toggle_flags(
-            pause=False,
+            pause=_paused,
             assist=bool(sess.get("agent_assist")),
             mist=bool(sess.get("armed_mist")),
         )

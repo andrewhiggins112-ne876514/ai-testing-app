@@ -300,13 +300,22 @@ class CharterFloatSessionTests(unittest.TestCase):
 
 
 class CharterFloatUiMarkersTests(unittest.TestCase):
-    def test_desktop_float_markers_desk166(self) -> None:
+    def test_desktop_float_markers_desk167(self) -> None:
         html = (ROOT / "ui" / "desktop" / "index.html").read_text(encoding="utf-8")
         desk = (ROOT / "desktop_app.py").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "desktop" / "desktop.js").read_text(encoding="utf-8")
-        self.assertIn("desk166", html)
-        self.assertIn("desk166", desk)
-        self.assertIn("DESK_V = \"desk166\"", desk)
+        self.assertIn("desk167", html)
+        self.assertIn("desk167", desk)
+        self.assertIn("DESK_V = \"desk167\"", desk)
+        # KAN-538: Pause API + tip + Manual status (not icon-only).
+        self.assertIn('v == "pause"', desk)
+        self.assertIn('{"paused": nxt}', desk)
+        self.assertIn("Paused — Still blocked until Resume", desk)
+        self.assertIn("Pause failed — no open session", desk)
+        self.assertIn('ev === "pause"', js)
+        self.assertIn("Paused · ", js)
+        self.assertIn('"paused"', (ROOT / "plans" / "manual_session.py").read_text(encoding="utf-8"))
+        self.assertIn("session_paused", (ROOT / "plans" / "manual_session.py").read_text(encoding="utf-8"))
         # KAN-536 CR: native tray Note expand panel (not Manual-primary).
         self.assertIn("set_note_callbacks", desk)
         self.assertIn("_on_note_panel_open", desk)

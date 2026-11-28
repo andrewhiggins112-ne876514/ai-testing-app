@@ -172,6 +172,7 @@ def _public(session: dict[str, Any]) -> dict[str, Any]:
         "ticket_bound": bool(session.get("ticket_bound")),
         "agent_assist": bool(session.get("agent_assist")),
         "armed_mist": bool(session.get("armed_mist")),
+        "paused": bool(session.get("paused")),
         "frame": dict(session.get("frame") or _default_frame()),
         "frame_mode": _normalize_frame_mode(session.get("frame_mode")),
         "screen_bbox": bbox,
@@ -458,6 +459,7 @@ def start_session(
         "ticket_bound": bound,
         "agent_assist": bool(agent_assist),
         "armed_mist": bool(armed_mist),
+        "paused": False,
         "frame": _normalize_frame(frame),
         "frame_mode": "free",
         "screen_bbox": None,
@@ -589,6 +591,7 @@ def update_session_toggles(
     *,
     agent_assist: bool | None = None,
     armed_mist: bool | None = None,
+    paused: bool | None = None,
     level: str | None = None,
 ) -> dict[str, Any]:
     session = _load(session_id, level)
@@ -618,6 +621,9 @@ def update_session_toggles(
             )
     if armed_mist is not None:
         session["armed_mist"] = bool(armed_mist)
+    if paused is not None:
+        # KAN-538: session pause — Still blocked until Resume (tray Pause).
+        session["paused"] = bool(paused)
     _save(session)
     return {"status": "ok", "session": _public(session)}
 
@@ -724,6 +730,12 @@ def attach_still(
             "status": "error",
             "error": "session_not_open",
             "message": "Stills can only be attached while the session is open.",
+        }
+    if session.get("paused"):
+        return {
+            "status": "error",
+            "error": "session_paused",
+            "message": "Still blocked while paused — Resume first",
         }
 
     lvl = str(session["level"])

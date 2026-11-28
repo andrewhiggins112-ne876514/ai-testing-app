@@ -7142,8 +7142,15 @@
       syncManualEndVisible();
       return;
     }
-    const label =
-      (sessionOrNull.charter || sessionOrNull.id || "Session").toString().slice(0, 40);
+    const base = (
+      sessionOrNull.charter ||
+      sessionOrNull.id ||
+      "Session"
+    )
+      .toString()
+      .slice(0, 36);
+    /* KAN-538: chip reflects paused vs recording. */
+    const label = sessionOrNull.paused ? "Paused · " + base : base;
     if (manualSessionChipLabel) {
       manualSessionChipLabel.textContent = label;
     }
@@ -7630,6 +7637,44 @@
         manualStatus.textContent = "Session cancelled — no Jira write";
       }
       await refreshManualSessions();
+      return;
+    }
+    if (ev === "pause") {
+      /* KAN-538: tray Pause → Manual status + chip paused label. */
+      ensureAreaOpen("manual");
+      if (sid) {
+        manualOpenSessionId = sid;
+      }
+      const payloadStatus = (payload && payload.status) || "";
+      const payloadMsg = (payload && payload.message) || "";
+      if (manualStatus) {
+        manualStatus.textContent =
+          payloadMsg ||
+          (payloadStatus === "error" ? "Pause failed" : "Paused");
+      }
+      if (sid && payloadStatus !== "error") {
+        try {
+          const res = await fetch(
+            "/api/manual-sessions/" + encodeURIComponent(sid)
+          );
+          const data = await res.json();
+          if (data && data.session) {
+            showManualSessionChip(data.session);
+            updateCharterFrameChip(data.session);
+          } else {
+            showManualSessionChip({
+              id: sid,
+              paused: /paused/i.test(payloadMsg || ""),
+            });
+          }
+        } catch (_err) {
+          showManualSessionChip({
+            id: sid,
+            paused: /paused/i.test(payloadMsg || ""),
+          });
+        }
+      }
+      setManualLoopStage("recording");
       return;
     }
     if (ev === "note_focus") {
