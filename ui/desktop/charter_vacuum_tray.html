@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Charter Vacuum Tray</title>
+  <!-- KAN-552: exact Studio 17 Vacuum Ripple paint (from wow.css .w17). Structure: rail + expand sheet. -->
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #000; overflow: hidden;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+    .tray {
+      display: flex;
+      align-items: stretch;
+      height: 100%;
+      min-height: 310px;
+      background: #000;
+    }
+    .rail {
+      width: 54px;
+      flex: 0 0 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0 10px;
+      gap: 5px;
+      background: transparent;
+      position: relative;
+      z-index: 2;
+    }
+    .rail .sep { flex: 1; width: 18px; margin: 6px 0; }
+    .ib {
+      width: 36px; height: 32px;
+      display: grid; place-items: center;
+      border: 0; background: transparent; padding: 0;
+      position: relative;
+      color: rgba(140, 200, 230, 0.28);
+      cursor: pointer;
+    }
+    .ib svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; }
+    .ib.on {
+      color: #8ff;
+      filter: drop-shadow(0 0 6px #5ef);
+    }
+    .ib.on::before {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 1px solid rgba(120, 240, 255, 0.7);
+      box-shadow:
+        0 0 0 6px rgba(80, 240, 255, 0.08),
+        0 0 24px rgba(80, 240, 255, 0.35);
+      pointer-events: none;
+    }
+    .ib.end {
+      color: #ff4050;
+      filter: drop-shadow(0 0 8px #f30);
+    }
+    .ib.end svg { fill: currentColor; stroke: none; }
+    .ib:focus { outline: none; }
+
+    .sheet {
+      width: 248px;
+      flex: 0 0 248px;
+      display: none;
+      flex-direction: column;
+      padding: 12px;
+      gap: 8px;
+      min-height: 310px;
+      position: relative;
+      z-index: 2;
+      background: #000;
+      border: 0;
+      box-shadow: -1px 0 0 rgba(100, 240, 255, 0.25), -20px 0 50px rgba(0, 0, 0, 0.85);
+    }
+    .tray.note-open .sheet { display: flex; }
+    .sheet::before {
+      content: "";
+      position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+      background: linear-gradient(#000, #7ef 40%, #7ef 60%, #000);
+      box-shadow: 0 0 18px #5ef;
+    }
+    .sheet-h {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font: 800 11px/1 system-ui; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #9ff;
+      text-shadow: 0 0 14px rgba(100, 240, 255, 0.45);
+      padding-left: 4px;
+    }
+    .sheet-h .esc {
+      font: 500 10px/1 Consolas, monospace;
+      letter-spacing: 0; text-transform: none; opacity: 0.45;
+      color: #9ff; text-shadow: none;
+    }
+    .ta {
+      min-height: 70px; padding: 10px;
+      font: 12px/1.4 Consolas, monospace;
+      border: 0; resize: none; width: 100%;
+      background: transparent; color: #dff;
+      box-shadow: none;
+      border-bottom: 1px solid rgba(100, 220, 255, 0.15);
+      outline: none;
+      user-select: text;
+    }
+    .rows {
+      list-style: none; margin: 0; padding: 0;
+      flex: 1; display: flex; flex-direction: column; gap: 0;
+      overflow: auto;
+    }
+    .rows li {
+      padding: 7px 8px;
+      font: 11px/1.3 Consolas, monospace;
+      color: #345;
+    }
+    .rows li.cur {
+      color: #eff;
+      background: radial-gradient(ellipse at 0% 50%, rgba(80, 240, 255, 0.14), transparent 65%);
+      text-shadow: 0 0 10px rgba(100, 240, 255, 0.35);
+    }
+    .rows li time {
+      display: block;
+      font: 700 9px/1 Consolas, monospace;
+      margin-bottom: 2px;
+      color: #5ef;
+      opacity: 0.9;
+    }
+    .acts {
+      display: flex; justify-content: flex-end; gap: 8px; margin-top: auto;
+    }
+    .acts button {
+      font: 700 11px/1 system-ui; padding: 8px 16px; border: 0; cursor: pointer;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      background: transparent;
+    }
+    .acts .g { color: #456; }
+    .acts .p {
+      color: #9ff;
+      box-shadow: 0 0 0 1px rgba(120, 240, 255, 0.5), 0 0 22px rgba(80, 240, 255, 0.25);
+      text-shadow: 0 0 10px #5ef;
+    }
+  </style>
+</head>
+<body>
+  <div class="tray" id="tray" data-vacuum="17">
+    <div class="rail" id="rail">
+      <button type="button" class="ib" data-verb="toggle" title="Collapse or expand" aria-label="Armed">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/></svg>
+      </button>
+      <button type="button" class="ib" data-verb="still" title="Still" aria-label="Still">
+        <svg viewBox="0 0 24 24"><path d="M4 8h4l1.5-2h9L19 8h1v10H4V8z"/><circle cx="12" cy="13" r="2.5"/></svg>
+      </button>
+      <button type="button" class="ib" data-verb="note" id="btn-note" title="Note" aria-label="Note">
+        <svg viewBox="0 0 24 24"><path d="M7 4h8l4 4v12H7z"/></svg>
+      </button>
+      <button type="button" class="ib" data-verb="pause" id="btn-pause" title="Pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><rect x="7" y="5" width="3" height="14"/><rect x="14" y="5" width="3" height="14"/></svg>
+      </button>
+      <button type="button" class="ib" data-verb="assist" id="btn-assist" title="Assist" aria-label="Assist">
+        <svg viewBox="0 0 24 24"><path d="M12 3l1.4 5.4L19 9.7l-5.2 1.4L12 16.5l-1.4-5.4L5.4 9.7l5.2-1.3z"/></svg>
+      </button>
+      <button type="button" class="ib" data-verb="mist" id="btn-mist" title="Mist" aria-label="Mist">
+        <svg viewBox="0 0 24 24"><path d="M4 9c2 1 3 1 5 0"/></svg>
+      </button>
+      <span class="sep"></span>
+      <button type="button" class="ib end" data-verb="end" title="End" aria-label="End">
+        <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/></svg>
+      </button>
+      <button type="button" class="ib" data-verb="cancel" title="Cancel" aria-label="Cancel">
+        <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      </button>
+    </div>
+    <div class="sheet" id="sheet">
+      <div class="sheet-h"><span>Note</span><span class="esc">Esc</span></div>
+      <textarea class="ta" id="note-ta" placeholder="" spellcheck="false"></textarea>
+      <ul class="rows" id="note-rows"></ul>
+      <div class="acts">
+        <button type="button" class="g" id="btn-close">Close</button>
+        <button type="button" class="p" id="btn-save">Save</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tray = document.getElementById("tray");
+    const ta = document.getElementById("note-ta");
+    const rows = document.getElementById("note-rows");
+
+    function api() {
+      return window.pywebview && window.pywebview.api;
+    }
+
+    function setOn(id, on) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle("on", !!on);
+    }
+
+    function renderNotes(list) {
+      rows.innerHTML = "";
+      (list || []).forEach((item, i) => {
+        const li = document.createElement("li");
+        if (i === 0) li.className = "cur";
+        let time = "";
+        let body = "";
+        if (typeof item === "object" && item) {
+          time = String(item.at || item.time || "").slice(0, 8);
+          body = String(item.text || "");
+        } else {
+          const s = String(item || "");
+          if (/^\d{1,2}:\d{2}/.test(s)) {
+            const sp = s.indexOf(" ");
+            time = sp > 0 ? s.slice(0, sp) : s.slice(0, 5);
+            body = sp > 0 ? s.slice(sp + 1).replace(/^[—\-]\s*/, "") : "";
+          } else {
+            body = s;
+          }
+        }
+        if (time) {
+          const t = document.createElement("time");
+          t.textContent = time;
+          li.appendChild(t);
+        }
+        li.appendChild(document.createTextNode(body));
+        rows.appendChild(li);
+      });
+    }
+
+    window.__vacuumApply = function (state) {
+      state = state || {};
+      tray.classList.toggle("note-open", !!state.note_open);
+      setOn("btn-note", !!state.note_open);
+      setOn("btn-pause", !!state.pause);
+      setOn("btn-assist", !!state.assist);
+      setOn("btn-mist", !!state.mist);
+      if (Array.isArray(state.notes)) renderNotes(state.notes);
+      if (typeof state.draft === "string" && document.activeElement !== ta) {
+        ta.value = state.draft;
+      }
+      if (state.note_open && state.focus) {
+        setTimeout(() => ta.focus(), 30);
+      }
+    };
+
+    document.querySelectorAll(".ib[data-verb]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const verb = btn.getAttribute("data-verb");
+        const a = api();
+        if (a && a.tray_verb) a.tray_verb(verb);
+      });
+    });
+
+    document.getElementById("btn-close").addEventListener("click", () => {
+      const a = api();
+      if (a && a.note_close) a.note_close();
+    });
+    document.getElementById("btn-save").addEventListener("click", () => {
+      const a = api();
+      if (a && a.note_save) a.note_save(ta.value || "");
+    });
+
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && tray.classList.contains("note-open")) {
+        ev.preventDefault();
+        const a = api();
+        if (a && a.note_close) a.note_close();
+      }
+    });
+
+    window.addEventListener("pywebviewready", () => {
+      const a = api();
+      if (a && a.tray_ready) a.tray_ready();
+    });
+  </script>
+</body>
+</html>
