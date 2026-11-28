@@ -300,13 +300,13 @@ class CharterFloatSessionTests(unittest.TestCase):
 
 
 class CharterFloatUiMarkersTests(unittest.TestCase):
-    def test_desktop_float_markers_desk167(self) -> None:
+    def test_desktop_float_markers_desk168(self) -> None:
         html = (ROOT / "ui" / "desktop" / "index.html").read_text(encoding="utf-8")
         desk = (ROOT / "desktop_app.py").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "desktop" / "desktop.js").read_text(encoding="utf-8")
-        self.assertIn("desk167", html)
-        self.assertIn("desk167", desk)
-        self.assertIn("DESK_V = \"desk167\"", desk)
+        self.assertIn("desk168", html)
+        self.assertIn("desk168", desk)
+        self.assertIn("DESK_V = \"desk168\"", desk)
         # KAN-538: Pause API + tip + Manual status (not icon-only).
         self.assertIn('v == "pause"', desk)
         self.assertIn('{"paused": nxt}', desk)
@@ -413,8 +413,24 @@ class CharterFloatUiMarkersTests(unittest.TestCase):
         # KAN-548 on-overlay flash + KAN-550 open/view still.
         self.assertIn("flash_tip", ring_src)
         self.assertIn("TIP_FLASH_TIMER_ID", ring_src)
-        self.assertIn("AiTestingCharterTip566", ring_src)
-        self.assertIn("AiTestingCharterPanel566", ring_src)
+        self.assertIn("AiTestingCharterTip568", ring_src)
+        self.assertIn("AiTestingCharterPanel568", ring_src)
+        self.assertIn("AiTestingCharterRipple568", ring_src)
+        # KAN-552 Vacuum Ripple paint (Studio 17) — no cell boxes; halo + seam.
+        self.assertIn("Vacuum Ripple", ring_src)
+        self.assertIn("_draw_halo", ring_src)
+        self.assertIn("_CLASS_RIPPLE", ring_src)
+        self.assertIn("BS_OWNERDRAW", ring_src)
+        self.assertIn("PANEL_HEADER_H", ring_src)
+        self.assertIn("COL_SEAM", ring_src)
+        self.assertIn('"NOTE"', ring_src)
+        self.assertIn("_place_ripple_unlocked", ring_src)
+        # No per-cell FillRect brush path in _paint_tray (Vacuum Ripple).
+        paint_fn = ring_src.split("def _paint_tray", 1)[1].split(
+            "def _ripple_wndproc", 1
+        )[0]
+        self.assertNotIn("_brush_cell", paint_fn)
+        self.assertNotIn("RoundRect", paint_fn)
         self.assertIn("ring.flash_tip", desk)
         # KAN-548: tip must run after chrome restore (not mid destroy_side_tray).
         self.assertIn("tip_flash", desk)

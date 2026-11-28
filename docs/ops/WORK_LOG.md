@@ -7,18 +7,18 @@
 
 | Field | Value |
 |-------|--------|
-| **Status** | open — next Build: Vacuum Ripple tray paint |
+| **Status** | open — awaiting human **KAN-553** Vacuum Ripple visual vs PNG 17 |
 | **Jira story** | **KAN-552** (Bug — Charter tray + Note sheet → Vacuum Ripple 17) |
-| **Start task** | Paint Look 4 tray + Note/Assist sheets to exact Vacuum Ripple PNG (**KAN-553**). Structure frozen. Then Assist verb **540**→…→ Cancel **546**. Then **KAN-510**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
+| **Start task** | Designer confirm live tray+Note vs `17-vacuum-ripple.png` (**KAN-553**). On pass → Done 552/553 → Assist **540**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
 | **Epic** | **KAN-383** GAP-CR (Charter UX) |
 | **Roadmap ID** | GAP-CR |
 | **Spec** | FR-MAN-1 + Studio Vacuum Ripple Accepted (tray paint) |
 | **Git** | `main` |
-| **Test ticket** | **KAN-553**; then Assist/Mist/End/Cancel **541**/543/545/547; then **KAN-513**/514 with **KAN-510**/511 |
-| **Shipped** | Pause **538**/539 Done (**desk167**); Note **536**/537 Done; tip **548**/549; view **550**/551; Still **534**/535; tips **532**/533; glue/resize **530**/528 |
-| **Queued** | Vacuum Ripple **KAN-552** → Assist **540** → Mist **542** → End **544** → Cancel **546**; then **KAN-510**/511; whole-app **KAN-554** parked |
+| **Test ticket** | **KAN-553** (human visual); then Assist/Mist/End/Cancel **541**/543/545/547; then **KAN-513**/514 with **KAN-510**/511 |
+| **Shipped** | Vacuum Ripple paint impl **desk168** (await visual); Pause **538**/539 Done; Note **536**/537 Done; tip **548**/549; view **550**/551; Still **534**/535; tips **532**/533; glue/resize **530**/528 |
+| **Queued** | Confirm **KAN-552**/553 → Assist **540** → Mist **542** → End **544** → Cancel **546**; then **KAN-510**/511; whole-app **KAN-554** parked |
 | **Deferred** | **KAN-81**/82 voice; **FR-MAN-2** live circles; **KAN-554**/555 whole-app Vacuum Ripple; full CI OAuth / H3 share |
-| **Next / Shipped** | Pick up **KAN-552** (Vacuum Ripple tray paint). Do **not** start **KAN-554** / voice / FR-MAN-2. |
+| **Next / Shipped** | Human **KAN-553** on desk168. Pass → Done 552/553 → pick up **KAN-540**. |
 
 When the user says **“pick up where we left off”** / **“continue”**: read this Active slice table. If Status is **deferred**, do **not** code that story. Otherwise open the Jira story description and start coding that story immediately (no long rediscovery).
 
@@ -39,6 +39,14 @@ When the user says **“pick up where we left off”** / **“continue”**: rea
 ---
 
 ## Log
+
+### 2026-11-28 — KAN-552 — Vacuum Ripple tray + Note paint (desk168)
+- **Agent/chat:** Cursor IDE Agent — pick up Active KAN-552
+- **Done:** Painted native Look 4 chrome to Studio 17 Vacuum Ripple: pooled black rail (no per-cell boxes), outline halo on active/Note-open, red End, concentric hole bloom (click-through layered HWND), Note sheet black + seam glow + NOTE/Esc header + ghost Close + glowing Save (owner-draw), dark edit/list. Structure frozen (expand right of rail). Cache-bust **desk168**.
+- **Files:** `plans/charter_ring_native.py`, `desktop_app.py`, `ui/desktop/index.html`, `tests/test_charter_float.py` (+ desk168 sweep), ops docs
+- **Verify:** `pytest tests/test_charter_float.py tests/test_manual_ia.py tests/test_manual_trustworthy_loop.py tests/test_manual_session.py` — 32 passed. **Human KAN-553** required (side-by-side vs PNG 17). CU skipped — human-hands visual.
+- **Jira:** agent Fix/completion on **KAN-552**/553 (yes); story/test **not** Done until human confirm
+- **Next:** Designer desk168 vs `docs/mockups/charter_tray_look4_polish/styles/png/17-vacuum-ripple.png` → Done 552/553 → **KAN-540** Assist
 
 ### 2026-11-28 — KAN-538/539 Done (desk167 Pause human pass); Active → KAN-552
 - **Agent/chat:** Cursor IDE Agent — Designer: Pause pass; insert **KAN-552** as next Active

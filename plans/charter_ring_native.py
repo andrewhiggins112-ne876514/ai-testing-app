@@ -69,10 +69,15 @@ WM_APP = 0x8000
 WM_RING_CMD = WM_APP + 41
 HTTRANSPARENT = -1
 DT_CENTER = 0x00000001
+DT_RIGHT = 0x00000002
 DT_VCENTER = 0x00000004
 DT_SINGLELINE = 0x00000020
 PS_SOLID = 0
 TRANSPARENT = 1
+VK_ESCAPE = 0x1B
+WM_KEYDOWN = 0x0100
+WM_GETDLGCODE = 0x0087
+DLGC_WANTALLKEYS = 0x0004
 IDC_ARROW = 32512
 IDC_HAND = 32649
 IDC_SIZEALL = 32646
@@ -107,14 +112,16 @@ user32.PostThreadMessageW.argtypes = [
 user32.PostThreadMessageW.restype = wintypes.BOOL
 
 # Suffix bumps when WndProc changes (RegisterClassW 1410 keeps stale proc).
-_CLASS_BAR = "AiTestingCharterBar566"
-_CLASS_TRAY = "AiTestingCharterTray566"
-_CLASS_MSG = "AiTestingCharterMsg566"
-_CLASS_TIP = "AiTestingCharterTip566"
-_CLASS_PANEL = "AiTestingCharterPanel566"
+_CLASS_BAR = "AiTestingCharterBar568"
+_CLASS_TRAY = "AiTestingCharterTray568"
+_CLASS_MSG = "AiTestingCharterMsg568"
+_CLASS_TIP = "AiTestingCharterTip568"
+_CLASS_PANEL = "AiTestingCharterPanel568"
+_CLASS_RIPPLE = "AiTestingCharterRipple568"
 
 # Look 4 Compact side rail (Accepted). Under-ring Rejected (KAN-525).
 # Owner-drawn icons — no stock Win32 BUTTON chrome (Designer: cheap/outdated).
+# KAN-552: Vacuum Ripple paint (Studio 17) — structure frozen, chrome only.
 TRAY_W = 52
 TRAY_COLLAPSED_W = 44
 TRAY_GAP = 6
@@ -125,10 +132,13 @@ MIN_TRAY_HWND_H = 40
 # KAN-536 CR: Note (later Assist) expands a panel to the right of the icon rail.
 PANEL_W = 300
 PANEL_MIN_H = 320
-PANEL_PAD = 8
+PANEL_PAD = 12
+PANEL_HEADER_H = 28
 PANEL_EDIT_H = 72
-PANEL_BTN_H = 28
+PANEL_BTN_H = 30
+PANEL_BTN_W = 72
 PANEL_GAP = 6
+PANEL_SEAM_W = 2
 IDC_NOTE_EDIT = 5361
 IDC_NOTE_SAVE = 5362
 IDC_NOTE_LIST = 5363
@@ -140,6 +150,7 @@ WS_BORDER = 0x00800000
 WS_VSCROLL = 0x00200000
 WS_TABSTOP = 0x00010000
 BS_PUSHBUTTON = 0x00000000
+BS_OWNERDRAW = 0x000B
 LBS_NOTIFY = 0x0001
 LBS_NOINTEGRALHEIGHT = 0x0100
 LB_ADDSTRING = 0x0180
@@ -149,9 +160,16 @@ WM_GETTEXT = 0x000D
 WM_GETTEXTLENGTH = 0x000E
 WM_SETTEXT = 0x000C
 WM_COMMAND = 0x0111
+WM_DRAWITEM = 0x002B
+WM_CTLCOLOREDIT = 0x0133
+WM_CTLCOLORLISTBOX = 0x0134
+WM_CTLCOLORSTATIC = 0x0138
 BN_CLICKED = 0
 SW_SHOW = 5
 SW_RESTORE = 9
+WS_EX_LAYERED = 0x00080000
+LWA_COLORKEY = 0x00000001
+RIPPLE_SIZE = 160
 
 # Verb order (expanded). Collapsed shows toggle only.
 _VERBS_EXPANDED = (
@@ -244,21 +262,31 @@ _wndproc_msg_ref = None
 _wndproc_bar_ref = None
 _wndproc_tip_ref = None
 _wndproc_panel_ref = None
+_wndproc_ripple_ref = None
 _panel_hwnd = 0
 _panel_edit = 0
 _panel_save = 0
 _panel_list = 0
 _panel_close = 0
+_ripple_hwnd = 0
 _note_open = False
 _note_items: list[str] = []
 _ui_font = 0
+_header_font = 0
 _pen_cyan = 0
 _pen_muted = 0
 _pen_hot = 0
+_pen_dim = 0
+_pen_end = 0
+_pen_seam = 0
+_pen_halo = 0
+_pen_ripple = 0
+_pen_ripple_soft = 0
 _brush_bg = 0
 _brush_cell = 0
 _brush_cell_hot = 0
 _brush_on = 0
+_brush_edit = 0
 _tip_font = 0
 # Live drag state (ring thread only).
 _drag_active = False
@@ -274,12 +302,22 @@ def _rgb(r: int, g: int, b: int) -> int:
     return r | (g << 8) | (b << 16)
 
 
-COL_BG = _rgb(8, 18, 28)
-COL_CELL = _rgb(12, 28, 40)
-COL_CELL_HOT = _rgb(18, 42, 58)
-COL_CYAN = _rgb(80, 205, 255)
-COL_MUTED = _rgb(120, 160, 180)
-COL_ON = _rgb(24, 70, 90)
+# Vacuum Ripple (Studio 17) — pooled black + cyan bloom.
+COL_BG = _rgb(0, 0, 0)
+COL_CELL = _rgb(0, 0, 0)
+COL_CELL_HOT = _rgb(8, 20, 28)
+COL_CYAN = _rgb(120, 240, 255)
+COL_CYAN_SOFT = _rgb(80, 205, 255)
+COL_MUTED = _rgb(56, 90, 110)
+COL_ICON_DIM = _rgb(40, 64, 78)
+COL_ON = _rgb(136, 255, 255)
+COL_END = _rgb(255, 64, 80)
+COL_HEADER = _rgb(153, 255, 255)
+COL_TEXT = _rgb(220, 255, 255)
+COL_GHOST = _rgb(68, 85, 102)
+COL_LIST_DIM = _rgb(52, 68, 80)
+COL_SEAM = _rgb(126, 238, 255)
+COL_RING = _rgb(80, 205, 255)
 
 
 class WNDCLASSW(ctypes.Structure):
@@ -383,30 +421,66 @@ def _ensure_ui_font() -> None:
     )
 
 
+def _ensure_header_font() -> int:
+    global _header_font
+    if _header_font:
+        return int(_header_font)
+    _header_font = int(
+        gdi32.CreateFontW(
+            -13,
+            0,
+            0,
+            0,
+            FW_SEMIBOLD,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_TT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,
+            DEFAULT_PITCH | FF_SWISS,
+            "Segoe UI",
+        )
+        or 0
+    )
+    return int(_header_font)
+
+
 def _ensure_class() -> None:
     global _registered, _brush, _tray_brush, _wndproc_tray_ref, _wndproc_msg_ref
-    global _wndproc_bar_ref, _wndproc_tip_ref, _wndproc_panel_ref
-    global _pen_cyan, _pen_muted, _pen_hot
-    global _brush_bg, _brush_cell, _brush_cell_hot, _brush_on
+    global _wndproc_bar_ref, _wndproc_tip_ref, _wndproc_panel_ref, _wndproc_ripple_ref
+    global _pen_cyan, _pen_muted, _pen_hot, _pen_dim, _pen_end, _pen_seam, _pen_halo
+    global _pen_ripple, _pen_ripple_soft
+    global _brush_bg, _brush_cell, _brush_cell_hot, _brush_on, _brush_edit
     if _registered:
         return
     hinst = kernel32.GetModuleHandleW(None)
-    _brush = gdi32.CreateSolidBrush(_rgb(80, 205, 255))
+    _brush = gdi32.CreateSolidBrush(COL_RING)
     _tray_brush = gdi32.CreateSolidBrush(COL_BG)
     _brush_bg = _tray_brush
     _brush_cell = gdi32.CreateSolidBrush(COL_CELL)
     _brush_cell_hot = gdi32.CreateSolidBrush(COL_CELL_HOT)
     _brush_on = gdi32.CreateSolidBrush(COL_ON)
-    _pen_cyan = gdi32.CreatePen(PS_SOLID, 2, COL_CYAN)
-    _pen_muted = gdi32.CreatePen(PS_SOLID, 2, COL_MUTED)
-    _pen_hot = gdi32.CreatePen(PS_SOLID, 2, COL_CYAN)
+    _brush_edit = gdi32.CreateSolidBrush(COL_BG)
+    _pen_cyan = gdi32.CreatePen(PS_SOLID, 1, COL_CYAN)
+    _pen_muted = gdi32.CreatePen(PS_SOLID, 1, COL_MUTED)
+    _pen_hot = gdi32.CreatePen(PS_SOLID, 1, COL_ON)
+    _pen_dim = gdi32.CreatePen(PS_SOLID, 1, COL_ICON_DIM)
+    _pen_end = gdi32.CreatePen(PS_SOLID, 1, COL_END)
+    _pen_seam = gdi32.CreatePen(PS_SOLID, 2, COL_SEAM)
+    _pen_halo = gdi32.CreatePen(PS_SOLID, 1, COL_CYAN)
+    _pen_ripple = gdi32.CreatePen(PS_SOLID, 1, COL_CYAN_SOFT)
+    _pen_ripple_soft = gdi32.CreatePen(PS_SOLID, 1, COL_MUTED)
     _ensure_tip_font()
     _ensure_ui_font()
+    _ensure_header_font()
     _wndproc_bar_ref = WNDPROC(_bar_wndproc)
     _wndproc_tray_ref = WNDPROC(_tray_wndproc)
     _wndproc_msg_ref = WNDPROC(_msg_wndproc)
     _wndproc_tip_ref = WNDPROC(_tip_wndproc)
     _wndproc_panel_ref = WNDPROC(_panel_wndproc)
+    _wndproc_ripple_ref = WNDPROC(_ripple_wndproc)
 
     def _reg(name: str, lpfn, bg) -> None:
         wc = WNDCLASSW()
@@ -422,10 +496,11 @@ def _ensure_class() -> None:
     _reg(_CLASS_BAR, ctypes.cast(_wndproc_bar_ref, ctypes.c_void_p), _brush)
     _reg(_CLASS_TRAY, ctypes.cast(_wndproc_tray_ref, ctypes.c_void_p), _tray_brush)
     _reg(_CLASS_MSG, ctypes.cast(_wndproc_msg_ref, ctypes.c_void_p), 0)
-    tip_bg = gdi32.CreateSolidBrush(_rgb(12, 28, 40))
+    tip_bg = gdi32.CreateSolidBrush(_rgb(8, 18, 28))
     _reg(_CLASS_TIP, ctypes.cast(_wndproc_tip_ref, ctypes.c_void_p), tip_bg)
     panel_bg = gdi32.CreateSolidBrush(COL_BG)
     _reg(_CLASS_PANEL, ctypes.cast(_wndproc_panel_ref, ctypes.c_void_p), panel_bg)
+    _reg(_CLASS_RIPPLE, ctypes.cast(_wndproc_ripple_ref, ctypes.c_void_p), _brush_bg)
     _registered = True
 
 
@@ -469,6 +544,63 @@ def _place_bar(hwnd: int, x: int, y: int, w: int, h: int, *, hide: bool) -> None
         user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
 
 
+def _destroy_ripple_unlocked() -> None:
+    global _ripple_hwnd
+    if _ripple_hwnd:
+        user32.DestroyWindow(_ripple_hwnd)
+    _ripple_hwnd = 0
+
+
+def _place_ripple_unlocked(*, hide: bool = False) -> None:
+    """KAN-552: concentric bloom over the hollow hole (click-through)."""
+    global _ripple_hwnd
+    if hide:
+        if _ripple_hwnd:
+            user32.ShowWindow(_ripple_hwnd, SW_HIDE)
+        return
+    _ensure_class()
+    l, t, r, b = _bbox
+    cx = (l + r) // 2
+    cy = (t + b) // 2
+    size = min(RIPPLE_SIZE, max(48, min(r - l, b - t) - 8))
+    x = cx - size // 2
+    y = cy - size // 2
+    if not _ripple_hwnd:
+        hinst = kernel32.GetModuleHandleW(None)
+        hwnd = user32.CreateWindowExW(
+            WS_EX_TOPMOST
+            | WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_LAYERED,
+            _CLASS_RIPPLE,
+            "Charter Ripple",
+            WS_POPUP,
+            x,
+            y,
+            size,
+            size,
+            None,
+            None,
+            hinst,
+            None,
+        )
+        if not hwnd:
+            return
+        _ripple_hwnd = int(hwnd)
+        user32.SetLayeredWindowAttributes(_ripple_hwnd, COL_BG, 0, LWA_COLORKEY)
+    user32.SetWindowPos(
+        _ripple_hwnd,
+        HWND_TOPMOST,
+        x,
+        y,
+        size,
+        size,
+        SWP_NOACTIVATE | SWP_SHOWWINDOW,
+    )
+    user32.ShowWindow(_ripple_hwnd, SW_SHOWNOACTIVATE)
+    user32.InvalidateRect(_ripple_hwnd, None, True)
+
+
 def _place_locked(*, hide: bool = False) -> dict[str, Any]:
     if not all(_hwnds.values()):
         return {"status": "error", "error": "no_hwnd"}
@@ -478,6 +610,7 @@ def _place_locked(*, hide: bool = False) -> dict[str, Any]:
     _place_bar(_hwnds["s"], l - bw, b, (r - l) + 2 * bw, bw, hide=hide)
     _place_bar(_hwnds["w"], l - bw, t, bw, b - t, hide=hide)
     _place_bar(_hwnds["e"], r, t, bw, b - t, hide=hide)
+    _place_ripple_unlocked(hide=hide)
     return {"status": "ok", "bbox": list(_bbox), "hidden": hide}
 
 
@@ -865,55 +998,59 @@ def _set_child_font(hwnd: int) -> None:
 
 
 def _layout_note_panel_children(panel: int, width: int, height: int) -> None:
+    """Vacuum Ripple sheet: header → edit → list → Close/Save at bottom."""
     if not panel:
         return
-    inner_w = max(40, width - 2 * PANEL_PAD)
-    x = PANEL_PAD
-    y = PANEL_PAD
-    # Close (right) + Save beside it.
-    close_w = 56
-    save_w = max(72, inner_w - close_w - 6)
-    if _panel_save:
-        user32.SetWindowPos(
-            _panel_save,
-            0,
-            x,
-            y,
-            save_w,
-            PANEL_BTN_H,
-            SWP_NOACTIVATE,
-        )
-    if _panel_close:
-        user32.SetWindowPos(
-            _panel_close,
-            0,
-            x + save_w + 6,
-            y,
-            close_w,
-            PANEL_BTN_H,
-            SWP_NOACTIVATE,
-        )
-    y += PANEL_BTN_H + 6
+    left = PANEL_PAD + PANEL_SEAM_W
+    inner_w = max(40, width - left - PANEL_PAD)
+    y = PANEL_PAD + PANEL_HEADER_H + 4
     if _panel_edit:
         user32.SetWindowPos(
             _panel_edit,
             0,
-            x,
+            left,
             y,
             inner_w,
             PANEL_EDIT_H,
             SWP_NOACTIVATE,
         )
-    y += PANEL_EDIT_H + 6
-    list_h = max(60, height - y - PANEL_PAD)
+    y += PANEL_EDIT_H + 8
+    actions_h = PANEL_BTN_H + PANEL_PAD
+    list_h = max(48, height - y - actions_h - 4)
     if _panel_list:
         user32.SetWindowPos(
             _panel_list,
             0,
-            x,
+            left,
             y,
             inner_w,
             list_h,
+            SWP_NOACTIVATE,
+        )
+    by = height - PANEL_PAD - PANEL_BTN_H
+    close_w = PANEL_BTN_W
+    save_w = PANEL_BTN_W + 8
+    gap = 8
+    total = close_w + gap + save_w
+    bx = left + max(0, inner_w - total)
+    if _panel_close:
+        user32.SetWindowPos(
+            _panel_close,
+            0,
+            bx,
+            by,
+            close_w,
+            PANEL_BTN_H,
+            SWP_NOACTIVATE,
+        )
+    if _panel_save:
+        user32.SetWindowPos(
+            _panel_save,
+            0,
+            bx + close_w + gap,
+            by,
+            save_w,
+            PANEL_BTN_H,
             SWP_NOACTIVATE,
         )
 
@@ -932,7 +1069,7 @@ def _fill_note_list_unlocked() -> None:
 
 
 def _create_note_panel_unlocked() -> dict[str, Any]:
-    """Native Note expand panel — edit + Save + session notes (KAN-536 CR)."""
+    """Native Note expand panel — Vacuum Ripple sheet (KAN-536 + KAN-552)."""
     global _panel_hwnd, _panel_edit, _panel_save, _panel_list, _panel_close
     _destroy_note_panel_unlocked()
     _ensure_class()
@@ -958,7 +1095,6 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
     style_edit = (
         WS_CHILD
         | WS_VISIBLE
-        | WS_BORDER
         | WS_VSCROLL
         | WS_TABSTOP
         | ES_MULTILINE
@@ -982,12 +1118,13 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
         )
         or 0
     )
+    btn_style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW
     _panel_save = int(
         user32.CreateWindowExW(
             0,
             "BUTTON",
             "Save",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            btn_style,
             0,
             0,
             10,
@@ -1004,7 +1141,7 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
             0,
             "BUTTON",
             "Close",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            btn_style,
             0,
             0,
             10,
@@ -1019,7 +1156,6 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
     style_list = (
         WS_CHILD
         | WS_VISIBLE
-        | WS_BORDER
         | WS_VSCROLL
         | LBS_NOTIFY
         | LBS_NOINTEGRALHEIGHT
@@ -1085,11 +1221,17 @@ def _place_note_panel_unlocked() -> dict[str, Any]:
     }
 
 
+def _invalidate_tray_paint() -> None:
+    if _tray_hwnd:
+        user32.InvalidateRect(_tray_hwnd, None, True)
+
+
 def _toggle_note_panel_unlocked(force: bool | None = None) -> dict[str, Any]:
     global _note_open
     if _tray_collapsed:
         _note_open = False
         _destroy_note_panel_unlocked()
+        _invalidate_tray_paint()
         return {"status": "ok", "note_open": False, "reason": "collapsed"}
     if force is None:
         _note_open = not _note_open
@@ -1098,8 +1240,10 @@ def _toggle_note_panel_unlocked(force: bool | None = None) -> dict[str, Any]:
     if not _note_open:
         if _panel_hwnd:
             user32.ShowWindow(_panel_hwnd, SW_HIDE)
+        _invalidate_tray_paint()
         return {"status": "ok", "note_open": False}
     placed = _place_note_panel_unlocked()
+    _invalidate_tray_paint()
     return placed if isinstance(placed, dict) else {"status": "ok", "note_open": True}
 
 
@@ -1128,29 +1272,148 @@ def _fire_note_opened() -> None:
         pass
 
 
+def _draw_panel_button(dis: DRAWITEMSTRUCT, *, primary: bool) -> None:
+    hdc = dis.hDC
+    rc = dis.rcItem
+    if _brush_bg:
+        user32.FillRect(hdc, ctypes.byref(rc), _brush_bg)
+    label = "Save" if primary else "Close"
+    gdi32.SetBkMode(hdc, TRANSPARENT)
+    font = _ensure_header_font()
+    old = gdi32.SelectObject(hdc, font) if font else 0
+    try:
+        if primary:
+            if _pen_halo:
+                gdi32.SelectObject(hdc, _pen_halo)
+                gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
+                gdi32.RoundRect(
+                    hdc,
+                    int(rc.left),
+                    int(rc.top),
+                    int(rc.right),
+                    int(rc.bottom),
+                    6,
+                    6,
+                )
+            gdi32.SetTextColor(hdc, COL_HEADER)
+        else:
+            gdi32.SetTextColor(hdc, COL_GHOST)
+        user32.DrawTextW(
+            hdc,
+            label,
+            -1,
+            ctypes.byref(rc),
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        )
+    finally:
+        if font and old:
+            gdi32.SelectObject(hdc, old)
+
+
 def _panel_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
     if msg == WM_ERASEBKGND:
         return 1
+    if msg == WM_GETDLGCODE:
+        return DLGC_WANTALLKEYS
+    if msg == WM_KEYDOWN and int(wparam) == VK_ESCAPE:
+        with _lock:
+            _toggle_note_panel_unlocked(False)
+        return 0
+    if msg in (WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC):
+        hdc = int(wparam)
+        gdi32.SetBkMode(hdc, TRANSPARENT)
+        gdi32.SetTextColor(
+            hdc, COL_TEXT if msg == WM_CTLCOLOREDIT else COL_LIST_DIM
+        )
+        gdi32.SetBkColor(hdc, COL_BG)
+        return int(_brush_edit or _brush_bg or 0)
+    if msg == WM_DRAWITEM:
+        dis = ctypes.cast(lparam, ctypes.POINTER(DRAWITEMSTRUCT)).contents
+        if int(dis.CtlID) == IDC_NOTE_SAVE:
+            _draw_panel_button(dis, primary=True)
+            return 1
+        if int(dis.CtlID) == IDC_NOTE_CLOSE:
+            _draw_panel_button(dis, primary=False)
+            return 1
+        return 0
     if msg == WM_PAINT:
         ps = PAINTSTRUCT()
         hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
         if hdc:
-            rect = wintypes.RECT()
-            user32.GetClientRect(hwnd, ctypes.byref(rect))
-            if _brush_bg:
-                user32.FillRect(hdc, ctypes.byref(rect), _brush_bg)
-            # Thin cyan frame so panel reads as Look 4 chrome.
-            if _pen_cyan:
-                gdi32.SelectObject(hdc, _pen_cyan)
-                gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
-                gdi32.Rectangle(
-                    hdc,
-                    int(rect.left),
-                    int(rect.top),
-                    int(rect.right),
-                    int(rect.bottom),
-                )
-            user32.EndPaint(hwnd, ctypes.byref(ps))
+            try:
+                rect = wintypes.RECT()
+                user32.GetClientRect(hwnd, ctypes.byref(rect))
+                if _brush_bg:
+                    user32.FillRect(hdc, ctypes.byref(rect), _brush_bg)
+                # Seam glow on sheet leading edge (Vacuum Ripple).
+                if _pen_seam:
+                    mid = (rect.top + rect.bottom) // 2
+                    _line(
+                        hdc,
+                        _pen_seam,
+                        PANEL_SEAM_W,
+                        rect.top + 8,
+                        PANEL_SEAM_W,
+                        rect.bottom - 8,
+                    )
+                    if _pen_ripple_soft:
+                        _line(
+                            hdc,
+                            _pen_ripple_soft,
+                            0,
+                            mid - 40,
+                            0,
+                            mid + 40,
+                        )
+                # Header: NOTE + Esc
+                gdi32.SetBkMode(hdc, TRANSPARENT)
+                font = _ensure_header_font()
+                old = gdi32.SelectObject(hdc, font) if font else 0
+                try:
+                    gdi32.SetTextColor(hdc, COL_HEADER)
+                    title = wintypes.RECT(
+                        PANEL_PAD + PANEL_SEAM_W,
+                        PANEL_PAD,
+                        rect.right - 48,
+                        PANEL_PAD + PANEL_HEADER_H,
+                    )
+                    user32.DrawTextW(
+                        hdc,
+                        "NOTE",
+                        -1,
+                        ctypes.byref(title),
+                        DT_VCENTER | DT_SINGLELINE,
+                    )
+                    gdi32.SetTextColor(hdc, COL_GHOST)
+                    esc = wintypes.RECT(
+                        rect.right - 44,
+                        PANEL_PAD,
+                        rect.right - PANEL_PAD,
+                        PANEL_PAD + PANEL_HEADER_H,
+                    )
+                    user32.DrawTextW(
+                        hdc,
+                        "Esc",
+                        -1,
+                        ctypes.byref(esc),
+                        DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+                    )
+                finally:
+                    if font and old:
+                        gdi32.SelectObject(hdc, old)
+                # Hairline under edit area.
+                if _pen_dim:
+                    y_div = PANEL_PAD + PANEL_HEADER_H + 4 + PANEL_EDIT_H + 2
+                    _line(
+                        hdc,
+                        _pen_dim,
+                        PANEL_PAD + PANEL_SEAM_W,
+                        y_div,
+                        rect.right - PANEL_PAD,
+                        y_div,
+                    )
+            finally:
+                user32.EndPaint(hwnd, ctypes.byref(ps))
         return 0
     if msg == WM_COMMAND:
         ctrl_id = int(wparam) & 0xFFFF
@@ -1241,24 +1504,59 @@ class TRACKMOUSEEVENT(ctypes.Structure):
     ]
 
 
+class DRAWITEMSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("CtlType", wintypes.UINT),
+        ("CtlID", wintypes.UINT),
+        ("itemID", wintypes.UINT),
+        ("itemAction", wintypes.UINT),
+        ("itemState", wintypes.UINT),
+        ("hwndItem", wintypes.HWND),
+        ("hDC", wintypes.HDC),
+        ("rcItem", wintypes.RECT),
+        ("itemData", ctypes.c_size_t),
+    ]
+
+
 def _line(hdc, pen, x1: int, y1: int, x2: int, y2: int) -> None:
     gdi32.SelectObject(hdc, pen)
     gdi32.MoveToEx(hdc, x1, y1, None)
     gdi32.LineTo(hdc, x2, y2)
 
 
+def _draw_halo(hdc, cx: int, cy: int) -> None:
+    """Outline halo for active Vacuum Ripple icon (Studio 17)."""
+    null_brush = gdi32.GetStockObject(5)
+    gdi32.SelectObject(hdc, null_brush)
+    if _pen_halo:
+        gdi32.SelectObject(hdc, _pen_halo)
+        gdi32.Ellipse(hdc, cx - 16, cy - 16, cx + 16, cy + 16)
+    if _pen_ripple_soft:
+        gdi32.SelectObject(hdc, _pen_ripple_soft)
+        gdi32.Ellipse(hdc, cx - 22, cy - 22, cx + 22, cy + 22)
+
+
+def _icon_pen(verb: str, *, hot: bool, on: bool):
+    if verb == "end":
+        return _pen_end if _pen_end else _pen_cyan
+    if on or hot:
+        return _pen_hot if _pen_hot else _pen_cyan
+    return _pen_dim if _pen_dim else _pen_muted
+
+
 def _draw_icon(hdc, verb: str, cx: int, cy: int, *, hot: bool, on: bool) -> None:
-    pen = _pen_hot if (hot or on) else _pen_cyan
+    pen = _icon_pen(verb, hot=hot, on=on)
+    null_brush = gdi32.GetStockObject(5)
     if verb == "toggle":
-        # Rounded frame + side strip (Look 4 tray icon).
+        # Target / armed disc (Vacuum Ripple rail).
         gdi32.SelectObject(hdc, pen)
-        gdi32.SelectObject(hdc, gdi32.GetStockObject(5))  # NULL_BRUSH
-        gdi32.RoundRect(hdc, cx - 10, cy - 9, cx + 10, cy + 9, 6, 6)
-        _line(hdc, pen, cx + 3, cy - 9, cx + 3, cy + 9)
+        gdi32.SelectObject(hdc, null_brush)
+        gdi32.Ellipse(hdc, cx - 9, cy - 9, cx + 9, cy + 9)
+        gdi32.Ellipse(hdc, cx - 3, cy - 3, cx + 3, cy + 3)
         return
     if verb == "still":
         gdi32.SelectObject(hdc, pen)
-        gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
+        gdi32.SelectObject(hdc, null_brush)
         gdi32.RoundRect(hdc, cx - 10, cy - 7, cx + 10, cy + 8, 4, 4)
         gdi32.Ellipse(hdc, cx - 4, cy - 3, cx + 4, cy + 5)
         _line(hdc, pen, cx - 3, cy - 7, cx - 1, cy - 10)
@@ -1267,7 +1565,7 @@ def _draw_icon(hdc, verb: str, cx: int, cy: int, *, hot: bool, on: bool) -> None
         return
     if verb == "note":
         gdi32.SelectObject(hdc, pen)
-        gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
+        gdi32.SelectObject(hdc, null_brush)
         pts = (wintypes.POINT * 5)(
             wintypes.POINT(cx - 8, cy - 10),
             wintypes.POINT(cx + 4, cy - 10),
@@ -1278,8 +1576,6 @@ def _draw_icon(hdc, verb: str, cx: int, cy: int, *, hot: bool, on: bool) -> None
         gdi32.Polyline(hdc, pts, 5)
         _line(hdc, pen, cx + 4, cy - 10, cx + 4, cy - 6)
         _line(hdc, pen, cx + 4, cy - 6, cx + 8, cy - 6)
-        _line(hdc, pen, cx - 5, cy - 1, cx + 5, cy - 1)
-        _line(hdc, pen, cx - 5, cy + 3, cx + 5, cy + 3)
         return
     if verb == "pause":
         if _pause_on:
@@ -1289,16 +1585,15 @@ def _draw_icon(hdc, verb: str, cx: int, cy: int, *, hot: bool, on: bool) -> None
                 wintypes.POINT(cx + 8, cy),
             )
             gdi32.SelectObject(hdc, pen)
-            gdi32.SelectObject(hdc, _brush_on if on else _brush_cell)
+            gdi32.SelectObject(hdc, null_brush)
             gdi32.Polygon(hdc, pts, 3)
         else:
-            gdi32.SelectObject(hdc, _brush_cell if not on else _brush_on)
+            gdi32.SelectObject(hdc, null_brush)
             gdi32.SelectObject(hdc, pen)
-            gdi32.RoundRect(hdc, cx - 8, cy - 8, cx - 3, cy + 8, 2, 2)
-            gdi32.RoundRect(hdc, cx + 3, cy - 8, cx + 8, cy + 8, 2, 2)
+            gdi32.Rectangle(hdc, cx - 8, cy - 8, cx - 3, cy + 8)
+            gdi32.Rectangle(hdc, cx + 3, cy - 8, cx + 8, cy + 8)
         return
     if verb == "assist":
-        # Four-point star.
         gdi32.SelectObject(hdc, pen)
         pts = (wintypes.POINT * 8)(
             wintypes.POINT(cx, cy - 10),
@@ -1310,30 +1605,33 @@ def _draw_icon(hdc, verb: str, cx: int, cy: int, *, hot: bool, on: bool) -> None
             wintypes.POINT(cx - 10, cy),
             wintypes.POINT(cx - 3, cy - 3),
         )
-        gdi32.SelectObject(hdc, _brush_on if on else gdi32.GetStockObject(5))
+        gdi32.SelectObject(hdc, null_brush)
         gdi32.Polygon(hdc, pts, 8)
         return
     if verb == "mist":
         gdi32.SelectObject(hdc, pen)
-        gdi32.SelectObject(hdc, _brush_on if on else gdi32.GetStockObject(5))
-        gdi32.Ellipse(hdc, cx - 9, cy - 4, cx + 2, cy + 7)
-        gdi32.Ellipse(hdc, cx - 2, cy - 8, cx + 10, cy + 5)
-        _line(hdc, pen, cx - 8, cy + 7, cx + 8, cy + 7)
+        gdi32.SelectObject(hdc, null_brush)
+        _line(hdc, pen, cx - 9, cy - 2, cx + 9, cy - 2)
+        _line(hdc, pen, cx - 7, cy + 3, cx + 7, cy + 3)
+        _line(hdc, pen, cx - 5, cy + 8, cx + 5, cy + 8)
         return
     if verb == "end":
-        gdi32.SelectObject(hdc, pen)
-        gdi32.SelectObject(hdc, _brush_cell)
-        gdi32.RoundRect(hdc, cx - 7, cy - 7, cx + 7, cy + 7, 3, 3)
+        gdi32.SelectObject(hdc, _pen_end if _pen_end else pen)
+        brush = gdi32.CreateSolidBrush(COL_END)
+        old = gdi32.SelectObject(hdc, brush)
+        gdi32.Rectangle(hdc, cx - 7, cy - 7, cx + 7, cy + 7)
+        gdi32.SelectObject(hdc, old)
+        gdi32.DeleteObject(brush)
         return
     if verb == "cancel":
         gdi32.SelectObject(hdc, pen)
-        gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
-        gdi32.Ellipse(hdc, cx - 9, cy - 9, cx + 9, cy + 9)
-        _line(hdc, pen, cx - 5, cy - 5, cx + 5, cy + 5)
-        _line(hdc, pen, cx + 5, cy - 5, cx - 5, cy + 5)
+        gdi32.SelectObject(hdc, null_brush)
+        _line(hdc, pen, cx - 7, cy - 7, cx + 7, cy + 7)
+        _line(hdc, pen, cx + 7, cy - 7, cx - 7, cy + 7)
 
 
 def _paint_tray(hwnd: int) -> None:
+    """Vacuum Ripple rail — no per-cell boxes; outline halo on active."""
     ps = PAINTSTRUCT()
     hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
     if not hdc:
@@ -1342,33 +1640,58 @@ def _paint_tray(hwnd: int) -> None:
         rect = wintypes.RECT()
         user32.GetClientRect(hwnd, ctypes.byref(rect))
         user32.FillRect(hdc, ctypes.byref(rect), _brush_bg)
-        # Outer cyan hairline.
-        gdi32.SelectObject(hdc, _pen_muted)
-        gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
-        gdi32.RoundRect(
-            hdc, 1, 1, max(2, rect.right - 1), max(2, rect.bottom - 1), 10, 10
-        )
         verbs = _tray_verbs()
         width = int(rect.right - rect.left)
         for i, verb in enumerate(verbs):
             top = BTN_GAP + i * (BTN_H + BTN_GAP)
-            cell = wintypes.RECT(BTN_GAP, top, width - BTN_GAP, top + BTN_H)
+            cell = wintypes.RECT(0, top, width, top + BTN_H)
             hot = i == _tray_hover
-            on = (verb == "pause" and _pause_on) or (
-                verb == "assist" and _assist_on
-            ) or (verb == "mist" and _mist_on)
-            brush = _brush_cell_hot if hot else (_brush_on if on else _brush_cell)
-            user32.FillRect(hdc, ctypes.byref(cell), brush)
-            gdi32.SelectObject(hdc, _pen_cyan if (hot or on) else _pen_muted)
-            gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
-            gdi32.RoundRect(
-                hdc, cell.left, cell.top, cell.right, cell.bottom, 8, 8
+            on = (
+                (verb == "pause" and _pause_on)
+                or (verb == "assist" and _assist_on)
+                or (verb == "mist" and _mist_on)
+                or (verb == "note" and _note_open)
             )
             cx = (cell.left + cell.right) // 2
             cy = (cell.top + cell.bottom) // 2
+            if on:
+                _draw_halo(hdc, cx, cy)
             _draw_icon(hdc, verb, cx, cy, hot=hot, on=on)
     finally:
         user32.EndPaint(hwnd, ctypes.byref(ps))
+
+
+def _ripple_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
+    if msg == WM_NCHITTEST:
+        return HTTRANSPARENT
+    if msg == WM_ERASEBKGND:
+        return 1
+    if msg == WM_PAINT:
+        ps = PAINTSTRUCT()
+        hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+        if hdc:
+            try:
+                rect = wintypes.RECT()
+                user32.GetClientRect(hwnd, ctypes.byref(rect))
+                user32.FillRect(hdc, ctypes.byref(rect), _brush_bg)
+                cx = (rect.left + rect.right) // 2
+                cy = (rect.top + rect.bottom) // 2
+                null_brush = gdi32.GetStockObject(5)
+                gdi32.SelectObject(hdc, null_brush)
+                # Concentric bloom (color-keyed black → transparent).
+                for rad, pen in (
+                    (28, _pen_ripple),
+                    (46, _pen_ripple_soft),
+                    (64, _pen_dim),
+                ):
+                    if not pen:
+                        continue
+                    gdi32.SelectObject(hdc, pen)
+                    gdi32.Ellipse(hdc, cx - rad, cy - rad, cx + rad, cy + rad)
+            finally:
+                user32.EndPaint(hwnd, ctypes.byref(ps))
+        return 0
+    return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
 
 def _place_tray_unlocked(
@@ -1636,6 +1959,7 @@ def _message_loop() -> None:
             _drain_cmds()
     with _lock:
         _destroy_tray_unlocked()
+        _destroy_ripple_unlocked()
         _hwnds = {"n": 0, "s": 0, "e": 0, "w": 0}
         _msg_hwnd = 0
         _win_tid = 0
@@ -1807,6 +2131,7 @@ def hide_ring() -> dict[str, Any]:
             return {"status": "ok", "hidden": True, "bbox": list(_bbox)}
         for hwnd in _hwnds.values():
             user32.ShowWindow(hwnd, SW_HIDE)
+        _place_ripple_unlocked(hide=True)
         return {"status": "ok", "hidden": True, "bbox": list(_bbox)}
 
 
@@ -1825,6 +2150,7 @@ def destroy_ring() -> None:
         global _tip_hwnd
         with _lock:
             _destroy_tray_unlocked()
+            _destroy_ripple_unlocked()
             if _tip_hwnd:
                 user32.DestroyWindow(_tip_hwnd)
             _tip_hwnd = 0
