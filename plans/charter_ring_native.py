@@ -14,6 +14,7 @@ import ctypes
 import queue
 import threading
 from ctypes import wintypes
+from pathlib import Path
 from typing import Any, Callable
 
 from plans.charter_float import (
@@ -31,6 +32,7 @@ from plans.charter_float import (
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
 kernel32 = ctypes.windll.kernel32
+msimg32 = ctypes.windll.msimg32
 
 # 64-bit WPARAM/LPARAM overflow if DefWindowProc keeps default c_long argtypes.
 user32.DefWindowProcW.argtypes = [
@@ -110,14 +112,118 @@ user32.PostThreadMessageW.argtypes = [
     ctypes.c_ssize_t,
 ]
 user32.PostThreadMessageW.restype = wintypes.BOOL
+# Win64: HDC/HWND are pointer-sized — default c_long overflows (KAN-552 desk168).
+_HGDIOBJ = ctypes.c_void_p
+
+
+class BLENDFUNCTION(ctypes.Structure):
+    _fields_ = [
+        ("BlendOp", ctypes.c_byte),
+        ("BlendFlags", ctypes.c_byte),
+        ("SourceConstantAlpha", ctypes.c_byte),
+        ("AlphaFormat", ctypes.c_byte),
+    ]
+
+
+gdi32.SetBkMode.argtypes = [_HGDIOBJ, ctypes.c_int]
+gdi32.SetBkMode.restype = ctypes.c_int
+gdi32.SetTextColor.argtypes = [_HGDIOBJ, wintypes.COLORREF]
+gdi32.SetTextColor.restype = wintypes.COLORREF
+gdi32.SetBkColor.argtypes = [_HGDIOBJ, wintypes.COLORREF]
+gdi32.SetBkColor.restype = wintypes.COLORREF
+gdi32.SelectObject.argtypes = [_HGDIOBJ, _HGDIOBJ]
+gdi32.SelectObject.restype = _HGDIOBJ
+gdi32.CreateSolidBrush.argtypes = [wintypes.COLORREF]
+gdi32.CreateSolidBrush.restype = _HGDIOBJ
+gdi32.CreatePen.argtypes = [ctypes.c_int, ctypes.c_int, wintypes.COLORREF]
+gdi32.CreatePen.restype = _HGDIOBJ
+gdi32.DeleteObject.argtypes = [_HGDIOBJ]
+gdi32.DeleteObject.restype = wintypes.BOOL
+gdi32.MoveToEx.argtypes = [_HGDIOBJ, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+gdi32.MoveToEx.restype = wintypes.BOOL
+gdi32.LineTo.argtypes = [_HGDIOBJ, ctypes.c_int, ctypes.c_int]
+gdi32.LineTo.restype = wintypes.BOOL
+gdi32.Ellipse.argtypes = [
+    _HGDIOBJ,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+]
+gdi32.Ellipse.restype = wintypes.BOOL
+gdi32.Rectangle.argtypes = [
+    _HGDIOBJ,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+]
+gdi32.Rectangle.restype = wintypes.BOOL
+gdi32.RoundRect.argtypes = [
+    _HGDIOBJ,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+]
+gdi32.RoundRect.restype = wintypes.BOOL
+gdi32.Polyline.argtypes = [_HGDIOBJ, ctypes.c_void_p, ctypes.c_int]
+gdi32.Polyline.restype = wintypes.BOOL
+gdi32.Polygon.argtypes = [_HGDIOBJ, ctypes.c_void_p, ctypes.c_int]
+gdi32.Polygon.restype = wintypes.BOOL
+gdi32.GetStockObject.argtypes = [ctypes.c_int]
+gdi32.GetStockObject.restype = _HGDIOBJ
+user32.BeginPaint.argtypes = [wintypes.HWND, ctypes.c_void_p]
+user32.BeginPaint.restype = _HGDIOBJ
+user32.EndPaint.argtypes = [wintypes.HWND, ctypes.c_void_p]
+user32.EndPaint.restype = wintypes.BOOL
+user32.FillRect.argtypes = [_HGDIOBJ, ctypes.c_void_p, _HGDIOBJ]
+user32.FillRect.restype = ctypes.c_int
+user32.DrawTextW.argtypes = [
+    _HGDIOBJ,
+    wintypes.LPCWSTR,
+    ctypes.c_int,
+    ctypes.c_void_p,
+    wintypes.UINT,
+]
+user32.DrawTextW.restype = ctypes.c_int
+msimg32.AlphaBlend.argtypes = [
+    _HGDIOBJ,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    _HGDIOBJ,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    BLENDFUNCTION,
+]
+msimg32.AlphaBlend.restype = wintypes.BOOL
+gdi32.CreateDIBSection.argtypes = [
+    _HGDIOBJ,
+    ctypes.c_void_p,
+    wintypes.UINT,
+    ctypes.POINTER(ctypes.c_void_p),
+    ctypes.c_void_p,
+    wintypes.DWORD,
+]
+gdi32.CreateDIBSection.restype = _HGDIOBJ
+gdi32.CreateCompatibleDC.argtypes = [_HGDIOBJ]
+gdi32.CreateCompatibleDC.restype = _HGDIOBJ
+gdi32.DeleteDC.argtypes = [_HGDIOBJ]
+gdi32.DeleteDC.restype = wintypes.BOOL
 
 # Suffix bumps when WndProc changes (RegisterClassW 1410 keeps stale proc).
-_CLASS_BAR = "AiTestingCharterBar568"
-_CLASS_TRAY = "AiTestingCharterTray568"
-_CLASS_MSG = "AiTestingCharterMsg568"
-_CLASS_TIP = "AiTestingCharterTip568"
-_CLASS_PANEL = "AiTestingCharterPanel568"
-_CLASS_RIPPLE = "AiTestingCharterRipple568"
+_CLASS_BAR = "AiTestingCharterBar570"
+_CLASS_TRAY = "AiTestingCharterTray570"
+_CLASS_MSG = "AiTestingCharterMsg570"
+_CLASS_TIP = "AiTestingCharterTip570"
+_CLASS_PANEL = "AiTestingCharterPanel570"
+_CLASS_RIPPLE = "AiTestingCharterRipple570"
 
 # Look 4 Compact side rail (Accepted). Under-ring Rejected (KAN-525).
 # Owner-drawn icons — no stock Win32 BUTTON chrome (Designer: cheap/outdated).
@@ -130,15 +236,15 @@ BTN_GAP = 4
 MIN_TRAY_HWND_W = 40
 MIN_TRAY_HWND_H = 40
 # KAN-536 CR: Note (later Assist) expands a panel to the right of the icon rail.
-PANEL_W = 300
-PANEL_MIN_H = 320
-PANEL_PAD = 12
-PANEL_HEADER_H = 28
-PANEL_EDIT_H = 72
-PANEL_BTN_H = 30
-PANEL_BTN_W = 72
+PANEL_W = 320
+PANEL_MIN_H = 360
+PANEL_PAD = 14
+PANEL_HEADER_H = 30
+PANEL_EDIT_H = 78
+PANEL_BTN_H = 36
+PANEL_BTN_W = 88
 PANEL_GAP = 6
-PANEL_SEAM_W = 2
+PANEL_SEAM_W = 3
 IDC_NOTE_EDIT = 5361
 IDC_NOTE_SAVE = 5362
 IDC_NOTE_LIST = 5363
@@ -146,6 +252,7 @@ IDC_NOTE_CLOSE = 5364
 ES_MULTILINE = 0x0004
 ES_AUTOVSCROLL = 0x0040
 ES_WANTRETURN = 0x1000
+ES_NOHIDESEL = 0x0100
 WS_BORDER = 0x00800000
 WS_VSCROLL = 0x00200000
 WS_TABSTOP = 0x00010000
@@ -164,12 +271,22 @@ WM_DRAWITEM = 0x002B
 WM_CTLCOLOREDIT = 0x0133
 WM_CTLCOLORLISTBOX = 0x0134
 WM_CTLCOLORSTATIC = 0x0138
+WM_CTLCOLORBTN = 0x0135
 BN_CLICKED = 0
 SW_SHOW = 5
 SW_RESTORE = 9
 WS_EX_LAYERED = 0x00080000
 LWA_COLORKEY = 0x00000001
-RIPPLE_SIZE = 160
+RIPPLE_SIZE = 180
+# Rich Edit (msftedit) — dark Vacuum Ripple sheet (plain EDIT ignores bg on Win64).
+MSFTEDIT_CLASS = "RICHEDIT50W"
+EM_SETBKGNDCOLOR = 0x0443
+EM_SETCHARFORMAT = 0x0444
+SCF_ALL = 0x0004
+CFM_COLOR = 0x40000000
+CFM_FACE = 0x20000000
+CFM_SIZE = 0x80000000
+_richedit_loaded = False
 
 # Verb order (expanded). Collapsed shows toggle only.
 _VERBS_EXPANDED = (
@@ -287,7 +404,12 @@ _brush_cell = 0
 _brush_cell_hot = 0
 _brush_on = 0
 _brush_edit = 0
+_brush_row = 0
 _tip_font = 0
+_mono_font = 0
+_halo_bmp = 0
+_halo_size = 96
+_panel_list_rect = (0, 0, 0, 0)
 # Live drag state (ring thread only).
 _drag_active = False
 _drag_mode = "move"
@@ -309,13 +431,16 @@ COL_CELL_HOT = _rgb(8, 20, 28)
 COL_CYAN = _rgb(120, 240, 255)
 COL_CYAN_SOFT = _rgb(80, 205, 255)
 COL_MUTED = _rgb(56, 90, 110)
-COL_ICON_DIM = _rgb(40, 64, 78)
+COL_ICON_DIM = _rgb(22, 38, 48)  # ~rgba(140,200,230,0.28) on black
 COL_ON = _rgb(136, 255, 255)
 COL_END = _rgb(255, 64, 80)
 COL_HEADER = _rgb(153, 255, 255)
 COL_TEXT = _rgb(220, 255, 255)
 COL_GHOST = _rgb(68, 85, 102)
-COL_LIST_DIM = _rgb(52, 68, 80)
+COL_LIST_DIM = _rgb(48, 64, 78)
+COL_LIST_TIME = _rgb(80, 238, 255)
+COL_LIST_CUR = _rgb(230, 255, 255)
+COL_ROW_GLOW = _rgb(8, 28, 36)
 COL_SEAM = _rgb(126, 238, 255)
 COL_RING = _rgb(80, 205, 255)
 
@@ -452,7 +577,7 @@ def _ensure_class() -> None:
     global _wndproc_bar_ref, _wndproc_tip_ref, _wndproc_panel_ref, _wndproc_ripple_ref
     global _pen_cyan, _pen_muted, _pen_hot, _pen_dim, _pen_end, _pen_seam, _pen_halo
     global _pen_ripple, _pen_ripple_soft
-    global _brush_bg, _brush_cell, _brush_cell_hot, _brush_on, _brush_edit
+    global _brush_bg, _brush_cell, _brush_cell_hot, _brush_on, _brush_edit, _brush_row
     if _registered:
         return
     hinst = kernel32.GetModuleHandleW(None)
@@ -463,6 +588,7 @@ def _ensure_class() -> None:
     _brush_cell_hot = gdi32.CreateSolidBrush(COL_CELL_HOT)
     _brush_on = gdi32.CreateSolidBrush(COL_ON)
     _brush_edit = gdi32.CreateSolidBrush(COL_BG)
+    _brush_row = gdi32.CreateSolidBrush(COL_ROW_GLOW)
     _pen_cyan = gdi32.CreatePen(PS_SOLID, 1, COL_CYAN)
     _pen_muted = gdi32.CreatePen(PS_SOLID, 1, COL_MUTED)
     _pen_hot = gdi32.CreatePen(PS_SOLID, 1, COL_ON)
@@ -899,7 +1025,7 @@ def _tip_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
         return 0
     if msg == WM_PAINT:
         ps = PAINTSTRUCT()
-        hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+        hdc = _as_hdc(user32.BeginPaint(hwnd, ctypes.byref(ps)))
         if hdc:
             try:
                 rect = wintypes.RECT()
@@ -998,7 +1124,8 @@ def _set_child_font(hwnd: int) -> None:
 
 
 def _layout_note_panel_children(panel: int, width: int, height: int) -> None:
-    """Vacuum Ripple sheet: header → edit → list → Close/Save at bottom."""
+    """Vacuum Ripple sheet: header → edit → painted rows → Close/Save at bottom."""
+    global _panel_list_rect
     if not panel:
         return
     left = PANEL_PAD + PANEL_SEAM_W
@@ -1017,16 +1144,10 @@ def _layout_note_panel_children(panel: int, width: int, height: int) -> None:
     y += PANEL_EDIT_H + 8
     actions_h = PANEL_BTN_H + PANEL_PAD
     list_h = max(48, height - y - actions_h - 4)
+    _panel_list_rect = (left, y, left + inner_w, y + list_h)
+    # Hide legacy listbox if present (KAN-552: owner-paint rows instead).
     if _panel_list:
-        user32.SetWindowPos(
-            _panel_list,
-            0,
-            left,
-            y,
-            inner_w,
-            list_h,
-            SWP_NOACTIVATE,
-        )
+        user32.ShowWindow(_panel_list, SW_HIDE)
     by = height - PANEL_PAD - PANEL_BTN_H
     close_w = PANEL_BTN_W
     save_w = PANEL_BTN_W + 8
@@ -1056,16 +1177,9 @@ def _layout_note_panel_children(panel: int, width: int, height: int) -> None:
 
 
 def _fill_note_list_unlocked() -> None:
-    if not _panel_list:
-        return
-    user32.SendMessageW(_panel_list, LB_RESETCONTENT, 0, 0)
-    for line in _note_items:
-        text = str(line or "").strip()
-        if not text:
-            continue
-        user32.SendMessageW(
-            _panel_list, LB_ADDSTRING, 0, ctypes.c_wchar_p(text[:240])
-        )
+    """Repaint owner-drawn note rows (listbox removed for Vacuum Ripple)."""
+    if _panel_hwnd:
+        user32.InvalidateRect(_panel_hwnd, None, True)
 
 
 def _create_note_panel_unlocked() -> dict[str, Any]:
@@ -1073,6 +1187,7 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
     global _panel_hwnd, _panel_edit, _panel_save, _panel_list, _panel_close
     _destroy_note_panel_unlocked()
     _ensure_class()
+    _ensure_richedit()
     hinst = kernel32.GetModuleHandleW(None)
     # Activatable — tester must type here while main app may be minimized.
     hwnd = user32.CreateWindowExW(
@@ -1100,11 +1215,13 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
         | ES_MULTILINE
         | ES_AUTOVSCROLL
         | ES_WANTRETURN
+        | ES_NOHIDESEL
     )
+    edit_class = MSFTEDIT_CLASS if _richedit_loaded else "EDIT"
     _panel_edit = int(
         user32.CreateWindowExW(
             0,
-            "EDIT",
+            edit_class,
             "",
             style_edit,
             0,
@@ -1118,6 +1235,26 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
         )
         or 0
     )
+    if not _panel_edit and edit_class != "EDIT":
+        _panel_edit = int(
+            user32.CreateWindowExW(
+                0,
+                "EDIT",
+                "",
+                style_edit,
+                0,
+                0,
+                10,
+                10,
+                _panel_hwnd,
+                ctypes.c_void_p(IDC_NOTE_EDIT),
+                hinst,
+                None,
+            )
+            or 0
+        )
+    if _panel_edit and _richedit_loaded:
+        _style_note_edit(_panel_edit)
     btn_style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW
     _panel_save = int(
         user32.CreateWindowExW(
@@ -1153,34 +1290,13 @@ def _create_note_panel_unlocked() -> dict[str, Any]:
         )
         or 0
     )
-    style_list = (
-        WS_CHILD
-        | WS_VISIBLE
-        | WS_VSCROLL
-        | LBS_NOTIFY
-        | LBS_NOINTEGRALHEIGHT
-    )
-    _panel_list = int(
-        user32.CreateWindowExW(
-            0,
-            "LISTBOX",
-            "",
-            style_list,
-            0,
-            0,
-            10,
-            10,
-            _panel_hwnd,
-            ctypes.c_void_p(IDC_NOTE_LIST),
-            hinst,
-            None,
-        )
-        or 0
-    )
-    for child in (_panel_edit, _panel_save, _panel_close, _panel_list):
+    # KAN-552: no Win32 LISTBOX — rows painted in panel WM_PAINT (Vacuum Ripple).
+    _panel_list = 0
+    for child in (_panel_edit, _panel_save, _panel_close):
         _set_child_font(child)
     _layout_note_panel_children(_panel_hwnd, PANEL_W, _panel_height())
-    _fill_note_list_unlocked()
+    if _panel_hwnd:
+        user32.InvalidateRect(_panel_hwnd, None, True)
     return {"status": "ok", "hwnd": _panel_hwnd}
 
 
@@ -1273,19 +1389,32 @@ def _fire_note_opened() -> None:
 
 
 def _draw_panel_button(dis: DRAWITEMSTRUCT, *, primary: bool) -> None:
-    hdc = dis.hDC
+    hdc = _as_hdc(dis.hDC)
     rc = dis.rcItem
     if _brush_bg:
         user32.FillRect(hdc, ctypes.byref(rc), _brush_bg)
-    label = "Save" if primary else "Close"
+    label = "SAVE" if primary else "CLOSE"
     gdi32.SetBkMode(hdc, TRANSPARENT)
     font = _ensure_header_font()
     old = gdi32.SelectObject(hdc, font) if font else 0
     try:
         if primary:
+            # Glowing Save — single soft frame (matches Studio 17).
+            null_brush = gdi32.GetStockObject(5)
+            gdi32.SelectObject(hdc, null_brush)
+            if _pen_dim:
+                gdi32.SelectObject(hdc, _pen_dim)
+                gdi32.RoundRect(
+                    hdc,
+                    int(rc.left) - 2,
+                    int(rc.top) - 2,
+                    int(rc.right) + 2,
+                    int(rc.bottom) + 2,
+                    8,
+                    8,
+                )
             if _pen_halo:
                 gdi32.SelectObject(hdc, _pen_halo)
-                gdi32.SelectObject(hdc, gdi32.GetStockObject(5))
                 gdi32.RoundRect(
                     hdc,
                     int(rc.left),
@@ -1319,11 +1448,19 @@ def _panel_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
         with _lock:
             _toggle_note_panel_unlocked(False)
         return 0
-    if msg in (WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC):
-        hdc = int(wparam)
+    if msg in (
+        WM_CTLCOLOREDIT,
+        WM_CTLCOLORLISTBOX,
+        WM_CTLCOLORSTATIC,
+        WM_CTLCOLORBTN,
+    ):
+        hdc = _as_hdc(wparam)
         gdi32.SetBkMode(hdc, TRANSPARENT)
         gdi32.SetTextColor(
-            hdc, COL_TEXT if msg == WM_CTLCOLOREDIT else COL_LIST_DIM
+            hdc,
+            COL_TEXT
+            if msg in (WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC)
+            else COL_LIST_DIM,
         )
         gdi32.SetBkColor(hdc, COL_BG)
         return int(_brush_edit or _brush_bg or 0)
@@ -1338,33 +1475,27 @@ def _panel_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
         return 0
     if msg == WM_PAINT:
         ps = PAINTSTRUCT()
-        hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+        hdc = _as_hdc(user32.BeginPaint(hwnd, ctypes.byref(ps)))
         if hdc:
             try:
                 rect = wintypes.RECT()
                 user32.GetClientRect(hwnd, ctypes.byref(rect))
                 if _brush_bg:
                     user32.FillRect(hdc, ctypes.byref(rect), _brush_bg)
-                # Seam glow on sheet leading edge (Vacuum Ripple).
-                if _pen_seam:
-                    mid = (rect.top + rect.bottom) // 2
-                    _line(
-                        hdc,
-                        _pen_seam,
-                        PANEL_SEAM_W,
-                        rect.top + 8,
-                        PANEL_SEAM_W,
-                        rect.bottom - 8,
-                    )
-                    if _pen_ripple_soft:
-                        _line(
-                            hdc,
-                            _pen_ripple_soft,
-                            0,
-                            mid - 40,
-                            0,
-                            mid + 40,
-                        )
+                # Seam glow — stacked cyan lines (Vacuum Ripple leading edge).
+                mid = (rect.top + rect.bottom) // 2
+                for x, pen in (
+                    (0, _pen_dim),
+                    (1, _pen_ripple_soft),
+                    (2, _pen_seam),
+                    (3, _pen_halo),
+                ):
+                    if not pen:
+                        continue
+                    _line(hdc, pen, x, rect.top + 4, x, rect.bottom - 4)
+                # Soft bloom mid-seam.
+                if _pen_ripple:
+                    _line(hdc, _pen_ripple, 4, mid - 48, 4, mid + 48)
                 # Header: NOTE + Esc
                 gdi32.SetBkMode(hdc, TRANSPARENT)
                 font = _ensure_header_font()
@@ -1412,6 +1543,10 @@ def _panel_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
                         rect.right - PANEL_PAD,
                         y_div,
                     )
+                # Session rows (Vacuum Ripple — no LISTBOX chrome).
+                lx, ly, rx, by = _panel_list_rect
+                if rx > lx and by > ly:
+                    _paint_note_rows(hdc, lx, ly, rx, by)
             finally:
                 user32.EndPaint(hwnd, ctypes.byref(ps))
         return 0
@@ -1518,22 +1653,221 @@ class DRAWITEMSTRUCT(ctypes.Structure):
     ]
 
 
+class CHARFORMATW(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.UINT),
+        ("dwMask", wintypes.DWORD),
+        ("dwEffects", wintypes.DWORD),
+        ("yHeight", ctypes.c_long),
+        ("yOffset", ctypes.c_long),
+        ("crTextColor", wintypes.COLORREF),
+        ("bCharSet", wintypes.BYTE),
+        ("bPitchAndFamily", wintypes.BYTE),
+        ("szFaceName", wintypes.WCHAR * 32),
+    ]
+
+
+def _as_hdc(value) -> int:
+    """Pointer-sized HDC from WPARAM / BeginPaint (Win64-safe)."""
+    return int(ctypes.c_void_p(value).value or 0)
+
+
+def _ensure_halo_bmp() -> int:
+    """Soft Vacuum Ripple halo (PNG with alpha) for AlphaBlend."""
+    global _halo_bmp, _halo_size
+    if _halo_bmp:
+        return int(_halo_bmp)
+    try:
+        from PIL import Image
+    except Exception:  # noqa: BLE001
+        return 0
+    path = Path(__file__).resolve().parent / "assets" / "vacuum_halo.png"
+    if not path.is_file():
+        return 0
+    img = Image.open(path).convert("RGBA")
+    w, h = img.size
+    _halo_size = max(w, h)
+    # Bottom-up BGRA DIB for AlphaBlend.
+    raw = img.tobytes("raw", "BGRA")
+    class BITMAPINFOHEADER(ctypes.Structure):
+        _fields_ = [
+            ("biSize", wintypes.DWORD),
+            ("biWidth", ctypes.c_long),
+            ("biHeight", ctypes.c_long),
+            ("biPlanes", wintypes.WORD),
+            ("biBitCount", wintypes.WORD),
+            ("biCompression", wintypes.DWORD),
+            ("biSizeImage", wintypes.DWORD),
+            ("biXPelsPerMeter", ctypes.c_long),
+            ("biYPelsPerMeter", ctypes.c_long),
+            ("biClrUsed", wintypes.DWORD),
+            ("biClrImportant", wintypes.DWORD),
+        ]
+
+    bmi = BITMAPINFOHEADER()
+    bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+    bmi.biWidth = w
+    bmi.biHeight = -h
+    bmi.biPlanes = 1
+    bmi.biBitCount = 32
+    bmi.biCompression = 0
+    bmi.biSizeImage = len(raw)
+    hdc = user32.GetDC(None)
+    bits = ctypes.c_void_p()
+    hbmp = gdi32.CreateDIBSection(
+        hdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0
+    )
+    user32.ReleaseDC(None, hdc)
+    if not hbmp or not bits.value:
+        return 0
+    ctypes.memmove(bits, raw, len(raw))
+    _halo_bmp = int(hbmp)
+    return int(_halo_bmp)
+
+
+def _blend_halo(hdc, cx: int, cy: int) -> None:
+    bmp = _ensure_halo_bmp()
+    if not bmp:
+        _draw_halo_rings(hdc, cx, cy)
+        return
+    size = int(_halo_size)
+    hdc_mem = gdi32.CreateCompatibleDC(hdc)
+    old = gdi32.SelectObject(hdc_mem, bmp)
+    bf = BLENDFUNCTION(0, 0, 255, 1)  # AC_SRC_OVER, AC_SRC_ALPHA
+    msimg32.AlphaBlend(
+        hdc,
+        cx - size // 2,
+        cy - size // 2,
+        size,
+        size,
+        hdc_mem,
+        0,
+        0,
+        size,
+        size,
+        bf,
+    )
+    gdi32.SelectObject(hdc_mem, old)
+    gdi32.DeleteDC(hdc_mem)
+
+
+def _ensure_mono_font() -> int:
+    global _mono_font
+    if _mono_font:
+        return int(_mono_font)
+    _mono_font = int(
+        gdi32.CreateFontW(
+            -12,
+            0,
+            0,
+            0,
+            FW_SEMIBOLD,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_TT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,
+            DEFAULT_PITCH | FF_SWISS,
+            "Consolas",
+        )
+        or 0
+    )
+    return int(_mono_font)
+
+
+def _paint_note_rows(hdc, left: int, top: int, right: int, bottom: int) -> None:
+    """Vacuum Ripple session rows — cyan time + dim body (no Win32 LISTBOX)."""
+    if top >= bottom:
+        return
+    font = _ensure_mono_font()
+    old = gdi32.SelectObject(hdc, font) if font else 0
+    gdi32.SetBkMode(hdc, TRANSPARENT)
+    row_h = 22
+    y = top
+    for i, line in enumerate(_note_items[:14]):
+        if y + row_h > bottom:
+            break
+        text = str(line or "")
+        # Split leading time token when present.
+        time_part = ""
+        body = text
+        if len(text) >= 5 and text[2] == ":" and text[0:2].isdigit():
+            time_part, _, body = text.partition(" ")
+            body = body.lstrip("—- ").strip() or text
+        elif "  " in text[:24]:
+            time_part, _, body = text.partition("  ")
+        row = wintypes.RECT(left, y, right, y + row_h)
+        if i == 0 and _brush_row:
+            user32.FillRect(hdc, ctypes.byref(row), _brush_row)
+        if time_part:
+            gdi32.SetTextColor(hdc, COL_LIST_TIME if i == 0 else COL_LIST_DIM)
+            tr = wintypes.RECT(left, y, left + 48, y + row_h)
+            user32.DrawTextW(
+                hdc, time_part[:8], -1, ctypes.byref(tr), DT_VCENTER | DT_SINGLELINE
+            )
+            gdi32.SetTextColor(hdc, COL_LIST_CUR if i == 0 else COL_LIST_DIM)
+            br = wintypes.RECT(left + 52, y, right, y + row_h)
+            user32.DrawTextW(
+                hdc, body[:80], -1, ctypes.byref(br), DT_VCENTER | DT_SINGLELINE
+            )
+        else:
+            gdi32.SetTextColor(hdc, COL_LIST_CUR if i == 0 else COL_LIST_DIM)
+            user32.DrawTextW(
+                hdc, body[:90], -1, ctypes.byref(row), DT_VCENTER | DT_SINGLELINE
+            )
+        y += row_h
+    if font and old:
+        gdi32.SelectObject(hdc, old)
+
+
+def _ensure_richedit() -> bool:
+    global _richedit_loaded
+    if _richedit_loaded:
+        return True
+    for dll in ("msftedit.dll", "riched20.dll"):
+        if kernel32.LoadLibraryW(dll):
+            _richedit_loaded = True
+            return True
+    return False
+
+
+def _style_note_edit(hwnd: int) -> None:
+    """Vacuum Ripple: black field, cyan Consolas text (Rich Edit)."""
+    if not hwnd:
+        return
+    user32.SendMessageW(hwnd, EM_SETBKGNDCOLOR, 0, COL_BG)
+    cf = CHARFORMATW()
+    cf.cbSize = ctypes.sizeof(CHARFORMATW)
+    cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE
+    cf.dwEffects = 0
+    cf.yHeight = 180  # 9pt in twips*20/10 ≈ half-points*20
+    cf.crTextColor = COL_TEXT
+    cf.szFaceName = "Consolas"
+    user32.SendMessageW(hwnd, EM_SETCHARFORMAT, SCF_ALL, ctypes.byref(cf))
+
+
 def _line(hdc, pen, x1: int, y1: int, x2: int, y2: int) -> None:
     gdi32.SelectObject(hdc, pen)
     gdi32.MoveToEx(hdc, x1, y1, None)
     gdi32.LineTo(hdc, x2, y2)
 
 
-def _draw_halo(hdc, cx: int, cy: int) -> None:
-    """Outline halo for active Vacuum Ripple icon (Studio 17)."""
+def _draw_halo_rings(hdc, cx: int, cy: int) -> None:
+    """Fallback outline halo when soft PNG blend is unavailable."""
     null_brush = gdi32.GetStockObject(5)
     gdi32.SelectObject(hdc, null_brush)
-    if _pen_halo:
-        gdi32.SelectObject(hdc, _pen_halo)
-        gdi32.Ellipse(hdc, cx - 16, cy - 16, cx + 16, cy + 16)
-    if _pen_ripple_soft:
-        gdi32.SelectObject(hdc, _pen_ripple_soft)
-        gdi32.Ellipse(hdc, cx - 22, cy - 22, cx + 22, cy + 22)
+    rings = (
+        (18, _pen_halo),
+        (26, _pen_ripple_soft),
+        (34, _pen_dim),
+    )
+    for rad, pen in rings:
+        if not pen:
+            continue
+        gdi32.SelectObject(hdc, pen)
+        gdi32.Ellipse(hdc, cx - rad, cy - rad, cx + rad, cy + rad)
 
 
 def _icon_pen(verb: str, *, hot: bool, on: bool):
@@ -1633,7 +1967,7 @@ def _draw_icon(hdc, verb: str, cx: int, cy: int, *, hot: bool, on: bool) -> None
 def _paint_tray(hwnd: int) -> None:
     """Vacuum Ripple rail — no per-cell boxes; outline halo on active."""
     ps = PAINTSTRUCT()
-    hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+    hdc = _as_hdc(user32.BeginPaint(hwnd, ctypes.byref(ps)))
     if not hdc:
         return
     try:
@@ -1655,7 +1989,7 @@ def _paint_tray(hwnd: int) -> None:
             cx = (cell.left + cell.right) // 2
             cy = (cell.top + cell.bottom) // 2
             if on:
-                _draw_halo(hdc, cx, cy)
+                _blend_halo(hdc, cx, cy)
             _draw_icon(hdc, verb, cx, cy, hot=hot, on=on)
     finally:
         user32.EndPaint(hwnd, ctypes.byref(ps))
@@ -1668,7 +2002,7 @@ def _ripple_wndproc(hwnd, msg, wparam, lparam):  # noqa: ANN001
         return 1
     if msg == WM_PAINT:
         ps = PAINTSTRUCT()
-        hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+        hdc = _as_hdc(user32.BeginPaint(hwnd, ctypes.byref(ps)))
         if hdc:
             try:
                 rect = wintypes.RECT()

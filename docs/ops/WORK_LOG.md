@@ -7,9 +7,9 @@
 
 | Field | Value |
 |-------|--------|
-| **Status** | open — awaiting human **KAN-553** Vacuum Ripple visual vs PNG 17 |
+| **Status** | open — awaiting human **KAN-553** re-check after desk170 Win64 paint fix |
 | **Jira story** | **KAN-552** (Bug — Charter tray + Note sheet → Vacuum Ripple 17) |
-| **Start task** | Designer confirm live tray+Note vs `17-vacuum-ripple.png` (**KAN-553**). On pass → Done 552/553 → Assist **540**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
+| **Start task** | Designer re-confirm live tray+Note vs `17-vacuum-ripple.png` (**KAN-553**) on **desk170**. On pass → Done 552/553 → Assist **540**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
 | **Epic** | **KAN-383** GAP-CR (Charter UX) |
 | **Roadmap ID** | GAP-CR |
 | **Spec** | FR-MAN-1 + Studio Vacuum Ripple Accepted (tray paint) |
@@ -39,6 +39,14 @@ When the user says **“pick up where we left off”** / **“continue”**: rea
 ---
 
 ## Log
+
+### 2026-11-28 — KAN-552 follow-up — Win64 white EDIT + soft Vacuum Ripple (desk170)
+- **Agent/chat:** Cursor IDE Agent — Designer: desk168 ≠ gold (basic / white edit); do not check blind
+- **Done:** Root cause: WM_CTLCOLOREDIT `SetBkMode` OverflowError on Win64 HDC → white EDIT. Fix: GDI pointer argtypes + `_as_hdc`; Rich Edit dark sheet; AlphaBlend soft halo PNG; owner-painted cyan-time rows (no LISTBOX); softer SAVE. Verified with PrintWindow live captures vs PNG 17 (not code-only).
+- **Files:** `plans/charter_ring_native.py`, `plans/assets/vacuum_halo.png`, desk170 sweep, ops/Jira
+- **Verify:** pytest charter/manual — 32 passed. Live `_live_note_desk170.png` / `_live_tray_desk170.png`. **Human KAN-553** re-check required.
+- **Jira:** Fix comments 552/553; related Win64 Bug → Done
+- **Next:** Designer desk170 vs gold → Done 552/553 → **KAN-540**
 
 ### 2026-11-28 — KAN-552 — Vacuum Ripple tray + Note paint (desk168)
 - **Agent/chat:** Cursor IDE Agent — pick up Active KAN-552
