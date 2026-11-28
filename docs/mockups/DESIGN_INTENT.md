@@ -63,6 +63,7 @@ Active Build: **KAN-496** Option A (Studio pick locked). OPERATE-4 **KAN-381** D
 | 2026-11-27 | **Council accept + deep view Story** (Designer: thumb also expands). **KAN-498**/499 separate from 496. Frames 05–07. No Trace embed / hosted viewer. | `docs/mockups/run_evidence_ux/` 05–07 |
 | 2026-11-28 | **Charter G + side tray Accepted**. Look **4 Compact rail**. Tray hide/show via tray-layout icon (IDE secondary-sidebar glyph). Remember last side; Assist/Mist on tray; Pause = own icon. Do **not** steal Active — code next after current Active finishes. | `docs/mockups/charter_outside_window/` + `looks/look4-*.html` |
 | 2026-11-28 | **Under-ring / south bar Rejected** as Look 4 (Council KAN-525). KAN-524 480×88 under-ring was a reliability experiment only — not Accepted design. Side rail remains the look; host = native TOOLWINDOW side chrome (not ~48px WebView2 rail). | Council verdict; Spec FR-MAN-1 CR lock |
+| 2026-11-28 | **Vacuum Ripple (style 17) Accepted** for Charter tray + Note/Assist expand sheets — exact match to gold PNG. Structure frozen (hollow ring + side rail + expand right). Reject Win32 white panels / per-cell cyan boxes / basic flat Look 4 skin. Tray Build Bug **KAN-552**/test **KAN-553**. **Whole-app Vacuum Ripple** later theme unlock Story **KAN-554**/test **KAN-555** (parked; Spec CR before Build; do not steal Active). | `charter_tray_look4_polish/styles/png/17-vacuum-ripple.png` · `styles/wow.html` `#w17` |
 
 ## Rejected / park
 
@@ -92,6 +93,8 @@ Active Build: **KAN-496** Option A (Studio pick locked). OPERATE-4 **KAN-381** D
 | Run-evidence **deep view** (05–07) | **Story KAN-498** / test **KAN-499** | Council accepted 2026-11-27. Doors: **More evidence** + **thumb expand**. Not KAN-496 AC. No new App nav; no Trace embed; Cases list stays. Build after 496 unless elevated. |
 | Charter outside-window options A–H | Historical | Superseded by G+tray Accepted |
 | Charter **G + side tray** | **Shipped 2026-11-28** (**KAN-512**, desk150) | Look **4 Compact rail** + collapsible tray (tray icon toggle). |
+| Charter tray **Vacuum Ripple** paint | **Accepted Studio 2026-11-28** — Bug **KAN-552**/553 | Gold `styles/png/17-vacuum-ripple.png`; Assist inherits |
+| **Whole-app Vacuum Ripple** | **Parked Story KAN-554**/555 | Theme unlock later; Spec CR before Build; do not steal Active |
 
 ## Mockup index
 
@@ -107,6 +110,7 @@ Active Build: **KAN-496** Option A (Studio pick locked). OPERATE-4 **KAN-381** D
 | Run evidence deep view | `docs/mockups/run_evidence_ux/` 05–07 | **KAN-498**/499 — Council Accepted; thumb also expands; `04` = rejected primary only |
 | Charter outside-window (options A–H) | `docs/mockups/charter_outside_window/index.html` | Historical options gallery |
 | Charter **G + side tray** (Accepted) | `docs/mockups/charter_outside_window/looks/look4-picker.html` | **Accepted 2026-11-28.** Look 4 Compact rail + tray icon collapse. |
+| Charter tray **Vacuum Ripple** (paint gold) | `docs/mockups/charter_tray_look4_polish/styles/png/17-vacuum-ripple.png` | **Accepted 2026-11-28.** Exact tray + Note sheet look; Assist inherits. |
 
 ## Accepted — Charter G + side tray (2026-11-28)
 
@@ -133,6 +137,6 @@ Active Build: **KAN-496** Option A (Studio pick locked). OPERATE-4 **KAN-381** D
 | Taskbar-only Charter Frame + dead click | **Fail** — not a restore path. Prefer no taskbar entry; Manual chip Restore is the backup. |
 | Manual session chip as primary chrome | **Rejected** — backup only. |
 
-**Frozen:** theme tokens, orb, home/chat, App nav. **OOS for KAN-525 slice:** outward note-sheet HWND, FR-MAN-2, voice, keylog/clipboard/mic, continuous video, Gradio OS float, dual WebView fallback, SetWindowRgn.
+**Frozen (until Vacuum Ripple Stories):** orb, home/chat behaviour, App nav model. **Tray paint unlock:** Vacuum Ripple **KAN-552**. **Theme tokens whole-app unlock:** parked **KAN-554** (Spec CR first). **OOS for tray paint:** Pause/Mist/End verb behaviour, FR-MAN-2, voice, under-ring, structure moves.
 
-Research: `docs/mockups/charter_outside_window/RESEARCH_G_TRAY.md`. Look frames: `looks/look4-expanded.html`, `looks/look4-collapsed.html`.
+Research: `docs/mockups/charter_outside_window/RESEARCH_G_TRAY.md`. Look frames: `looks/look4-expanded.html`, `looks/look4-collapsed.html`. Vacuum Ripple gold: `docs/mockups/charter_tray_look4_polish/styles/png/17-vacuum-ripple.png`.

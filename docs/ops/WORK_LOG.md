@@ -7,18 +7,18 @@
 
 | Field | Value |
 |-------|--------|
-| **Status** | open — awaiting human Pause confirm (**desk167**); Studio: tray+Note look |
-| **Jira story** | **KAN-538** (Bug — tray Pause appears to do nothing) |
-| **Start task** | Human **KAN-539** on desk167. Then Assist **540**→…→ Cancel **546**. Then **KAN-510**. Do **not** start voice / FR-MAN-2. Visual tray/Note polish → **/studio**. |
+| **Status** | open — next Build: Vacuum Ripple tray paint |
+| **Jira story** | **KAN-552** (Bug — Charter tray + Note sheet → Vacuum Ripple 17) |
+| **Start task** | Paint Look 4 tray + Note/Assist sheets to exact Vacuum Ripple PNG (**KAN-553**). Structure frozen. Then Assist verb **540**→…→ Cancel **546**. Then **KAN-510**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
 | **Epic** | **KAN-383** GAP-CR (Charter UX) |
 | **Roadmap ID** | GAP-CR |
-| **Spec** | FR-MAN-1 + tray expand panels CR (Note shipped; Assist later) |
+| **Spec** | FR-MAN-1 + Studio Vacuum Ripple Accepted (tray paint) |
 | **Git** | `main` |
-| **Test ticket** | **KAN-539**; then 541/543/545/547; then **KAN-513**/514 with **KAN-510**/511 |
-| **Shipped** | Pause fix coded **desk167** (await human); Note **536**/537 Done; tip **548**/549; view **550**/551; Still **534**/535; tips **532**/533; glue/resize **530**/528 |
-| **Queued** | Pause human confirm → Assist **540** → Mist **542** → End **544** → Cancel **546**; then **KAN-510**/511; Studio visual polish |
-| **Deferred** | **KAN-81**/82 voice; **FR-MAN-2** live circles; full CI OAuth / H3 share |
-| **Next / Shipped** | Designer desk167 Pause → Done 538/539 → **KAN-540**. Studio tray look parallel. Do **not** start voice / FR-MAN-2. |
+| **Test ticket** | **KAN-553**; then Assist/Mist/End/Cancel **541**/543/545/547; then **KAN-513**/514 with **KAN-510**/511 |
+| **Shipped** | Pause **538**/539 Done (**desk167**); Note **536**/537 Done; tip **548**/549; view **550**/551; Still **534**/535; tips **532**/533; glue/resize **530**/528 |
+| **Queued** | Vacuum Ripple **KAN-552** → Assist **540** → Mist **542** → End **544** → Cancel **546**; then **KAN-510**/511; whole-app **KAN-554** parked |
+| **Deferred** | **KAN-81**/82 voice; **FR-MAN-2** live circles; **KAN-554**/555 whole-app Vacuum Ripple; full CI OAuth / H3 share |
+| **Next / Shipped** | Pick up **KAN-552** (Vacuum Ripple tray paint). Do **not** start **KAN-554** / voice / FR-MAN-2. |
 
 When the user says **“pick up where we left off”** / **“continue”**: read this Active slice table. If Status is **deferred**, do **not** code that story. Otherwise open the Jira story description and start coding that story immediately (no long rediscovery).
 
@@ -40,13 +40,21 @@ When the user says **“pick up where we left off”** / **“continue”**: rea
 
 ## Log
 
+### 2026-11-28 — KAN-538/539 Done (desk167 Pause human pass); Active → KAN-552
+- **Agent/chat:** Cursor IDE Agent — Designer: Pause pass; insert **KAN-552** as next Active
+- **Done:** Closed **KAN-538**/539 Done. Active → **KAN-552**/553 (Vacuum Ripple tray + Note sheet paint; gold PNG 17). Verb queue **540**…**546** stays after. **KAN-554** whole-app parked.
+- **Files:** `docs/ops/WORK_LOG.md`, `docs/ops/ROADMAP.md`, `PROJECT_MEMORY.md`
+- **Verify:** Human KAN-539 pass on desk167
+- **Jira:** Done 538/539; Active comment on **KAN-552**
+- **Next:** Pick up **KAN-552** Vacuum Ripple tray paint
+
 ### 2026-11-28 — KAN-538 — Tray Pause API + visible state (desk167)
 - **Agent/chat:** Cursor IDE Agent — pick up Active KAN-538
 - **Done:** Root cause: Pause only flipped local `_paused` + tray tint (no API / tip / Manual). Fix: `paused` on session + `/toggles`; tray Pause POSTs toggle, `flash_tip` Paused/Recording, `__charterFloatEvent` pause → Manual status + chip `Paused ·`; API Still blocked while paused. Cache-bust **desk167**.
 - **Files:** `plans/manual_session.py`, `main.py`, `desktop_app.py`, `ui/desktop/desktop.js`, `ui/desktop/index.html`, `tests/test_charter_float.py`, `tests/test_manual_session.py` (+ desk167 sweep), ops docs
 - **Verify:** `pytest tests/test_charter_float.py tests/test_manual_ia.py tests/test_manual_trustworthy_loop.py tests/test_manual_session.py` — 32 passed. **Human KAN-539** required on desk167.
-- **Jira:** agent Fix/completion on **KAN-538**/539 (yes); story/test **not** Done until human confirm
-- **Next:** Designer desk167 Pause → Done 538/539 → Active **KAN-540** (Assist)
+- **Jira:** agent Fix/completion on **KAN-538**/539 (yes); later Done after human pass
+- **Next:** (superseded) Designer pass → Active **KAN-552** (not 540)
 
 ### 2026-11-28 — KAN-536/537 Done (desk166 Note panel human pass)
 - **Agent/chat:** Cursor IDE Agent — Designer: Note panel working; look needs Studio
