@@ -7,18 +7,18 @@
 
 | Field | Value |
 |-------|--------|
-| **Status** | open — awaiting human **KAN-553** re-check after desk170 Win64 paint fix |
+| **Status** | **paused** — **KAN-552** paint blocked pending Council+Studio+Creative |
 | **Jira story** | **KAN-552** (Bug — Charter tray + Note sheet → Vacuum Ripple 17) |
-| **Start task** | Designer re-confirm live tray+Note vs `17-vacuum-ripple.png` (**KAN-553**) on **desk170**. On pass → Done 552/553 → Assist **540**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
+| **Start task** | Do **not** re-implement Vacuum paint until Council/Studio decide. Prompt: `docs/prompts/VACUUM_RIPPLE_TRAY_COUNCIL_STUDIO.md`. HTML desk171 **reverted** (tray disappeared). Native desk170 tray restored. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
 | **Epic** | **KAN-383** GAP-CR (Charter UX) |
 | **Roadmap ID** | GAP-CR |
-| **Spec** | FR-MAN-1 + Studio Vacuum Ripple Accepted (tray paint) |
+| **Spec** | FR-MAN-1 + Studio Vacuum Ripple Accepted (tray paint) — implementation path TBD |
 | **Git** | `main` |
-| **Test ticket** | **KAN-553** (human visual); then Assist/Mist/End/Cancel **541**/543/545/547; then **KAN-513**/514 with **KAN-510**/511 |
-| **Shipped** | Vacuum Ripple paint impl **desk168** (await visual); Pause **538**/539 Done; Note **536**/537 Done; tip **548**/549; view **550**/551; Still **534**/535; tips **532**/533; glue/resize **530**/528 |
-| **Queued** | Confirm **KAN-552**/553 → Assist **540** → Mist **542** → End **544** → Cancel **546**; then **KAN-510**/511; whole-app **KAN-554** parked |
+| **Test ticket** | **KAN-553** (parked with story); then Assist/Mist/End/Cancel **541**/543/545/547; then **KAN-513**/514 with **KAN-510**/511 |
+| **Shipped** | HTML tray desk171 **reverted**; desk170 GDI restored; Pause **538**/539 Done; Note **536**/537 Done; tip/view/Still/tips/glue Done |
+| **Queued** | Council/Studio decide **KAN-552** → then paint retry or Assist **540**…; whole-app **KAN-554** parked |
 | **Deferred** | **KAN-81**/82 voice; **FR-MAN-2** live circles; **KAN-554**/555 whole-app Vacuum Ripple; full CI OAuth / H3 share |
-| **Next / Shipped** | Human **KAN-553** on desk168. Pass → Done 552/553 → pick up **KAN-540**. |
+| **Next / Shipped** | Designer `/council` (+ Studio) with `docs/prompts/VACUUM_RIPPLE_TRAY_COUNCIL_STUDIO.md`. Build waits. |
 
 When the user says **“pick up where we left off”** / **“continue”**: read this Active slice table. If Status is **deferred**, do **not** code that story. Otherwise open the Jira story description and start coding that story immediately (no long rediscovery).
 
@@ -39,6 +39,14 @@ When the user says **“pick up where we left off”** / **“continue”**: rea
 ---
 
 ## Log
+
+### 2026-11-28 — KAN-552 — Revert HTML tray; pause for Council+Studio
+- **Agent/chat:** Cursor IDE Agent — Designer: HTML tray broke buttons/tray; revert; ticket notes + review prompt
+- **Done:** Reverted desk171 HTML Vacuum tray (second pywebview). Restored desk170 native GDI tray. Full incident on **KAN-552**/553. Prompt: `docs/prompts/VACUUM_RIPPLE_TRAY_COUNCIL_STUDIO.md`. Active **paused**.
+- **Files:** revert of `84d6094`; prompt file; WORK_LOG / ROADMAP / PROJECT_MEMORY
+- **Verify:** native tray restored after revert (human).
+- **Jira:** incident + pause notes on **KAN-552**/553 (yes)
+- **Next:** Council/Studio/Creative review via prompt; Build does not paint until decision
 
 ### 2026-11-28 — KAN-552 follow-up — Win64 white EDIT + soft Vacuum Ripple (desk170)
 - **Agent/chat:** Cursor IDE Agent — Designer: desk168 ≠ gold (basic / white edit); do not check blind
