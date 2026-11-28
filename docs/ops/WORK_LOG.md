@@ -7,9 +7,9 @@
 
 | Field | Value |
 |-------|--------|
-| **Status** | open — awaiting human **KAN-553** vs HTML Vacuum Ripple tray (**desk171**) |
+| **Status** | open — awaiting human **KAN-553** re-check after desk170 Win64 paint fix |
 | **Jira story** | **KAN-552** (Bug — Charter tray + Note sheet → Vacuum Ripple 17) |
-| **Start task** | Designer confirm HTML tray+Note vs `17-vacuum-ripple.png` (**KAN-553**) on **desk171**. On pass → Done 552/553 → Assist **540**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
+| **Start task** | Designer re-confirm live tray+Note vs `17-vacuum-ripple.png` (**KAN-553**) on **desk170**. On pass → Done 552/553 → Assist **540**. Do **not** start voice / FR-MAN-2 / whole-app **KAN-554**. |
 | **Epic** | **KAN-383** GAP-CR (Charter UX) |
 | **Roadmap ID** | GAP-CR |
 | **Spec** | FR-MAN-1 + Studio Vacuum Ripple Accepted (tray paint) |
@@ -39,14 +39,6 @@ When the user says **“pick up where we left off”** / **“continue”**: rea
 ---
 
 ## Log
-
-### 2026-11-28 — KAN-552 — HTML Vacuum Ripple tray (exact w17 CSS, desk171)
-- **Agent/chat:** Cursor IDE Agent — Designer: still not the same after GDI paint
-- **Done:** Stopped fighting GDI for Studio 17. Look 4 tray+Note now HTML `charter_vacuum_tray.html` with exact `.w17` CSS (halo, seam, SAVE glow, SVG icons). Second pywebview is **destroy-only** (no hide-reuse). Hollow ring stays native. Cache-bust **desk171**.
-- **Files:** `ui/desktop/charter_vacuum_tray.html`, `desktop_app.py`, tests desk171, ops
-- **Verify:** pytest charter/manual — 32 passed. **Human KAN-553** required vs PNG 17.
-- **Jira:** Fix comment pending close-out
-- **Next:** Designer desk171 Start Charter → Note → compare gold
 
 ### 2026-11-28 — KAN-552 follow-up — Win64 white EDIT + soft Vacuum Ripple (desk170)
 - **Agent/chat:** Cursor IDE Agent — Designer: desk168 ≠ gold (basic / white edit); do not check blind

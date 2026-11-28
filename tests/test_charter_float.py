@@ -300,25 +300,13 @@ class CharterFloatSessionTests(unittest.TestCase):
 
 
 class CharterFloatUiMarkersTests(unittest.TestCase):
-    def test_desktop_float_markers_desk171(self) -> None:
+    def test_desktop_float_markers_desk170(self) -> None:
         html = (ROOT / "ui" / "desktop" / "index.html").read_text(encoding="utf-8")
         desk = (ROOT / "desktop_app.py").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "desktop" / "desktop.js").read_text(encoding="utf-8")
-        self.assertIn("desk171", html)
-        self.assertIn("desk171", desk)
-        self.assertIn("DESK_V = \"desk171\"", desk)
-        # KAN-552: Vacuum Ripple HTML tray (exact Studio 17 CSS) — not GDI Look 4.
-        self.assertIn("charter_vacuum_tray.html", desk)
-        self.assertIn("VacuumTrayApi", desk)
-        self.assertIn("_vacuum_place", desk)
-        self.assertIn("VACUUM_TRAY_URL", desk)
-        vac = (ROOT / "ui" / "desktop" / "charter_vacuum_tray.html").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("Vacuum Ripple", vac)
-        self.assertIn("drop-shadow(0 0 6px #5ef)", vac)
-        self.assertIn("radial-gradient(ellipse at 0% 50%", vac)
-        self.assertIn('data-vacuum="17"', vac)
+        self.assertIn("desk170", html)
+        self.assertIn("desk170", desk)
+        self.assertIn("DESK_V = \"desk170\"", desk)
         # KAN-538: Pause API + tip + Manual status (not icon-only).
         self.assertIn('v == "pause"', desk)
         self.assertIn('{"paused": nxt}', desk)
@@ -334,10 +322,10 @@ class CharterFloatUiMarkersTests(unittest.TestCase):
         self.assertIn("_on_note_panel_save", desk)
         self.assertIn("Note failed — no open session", desk)
         self.assertIn("Note panel open", desk)
+        self.assertIn("native_toolwindow", desk)
         self.assertIn("g_tray_look4", desk)
         self.assertIn("charter_float_set_tray", desk)
-        self.assertIn("_destroy_tray_chrome", desk)
-        self.assertIn("vacuum_webview", desk)
+        self.assertIn("show_side_tray", desk)
         self.assertIn("destroy_side_tray", desk)
         self.assertIn("set_geom_callback", desk)
         self.assertIn("_on_ring_geom", desk)

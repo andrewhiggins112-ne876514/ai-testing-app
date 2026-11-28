@@ -10,16 +10,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PlanDocumentViewUiTests(unittest.TestCase):
-    def test_plan_document_view_markers_desk171(self) -> None:
+    def test_plan_document_view_markers_desk170(self) -> None:
         html = (ROOT / "ui" / "desktop" / "index.html").read_text(encoding="utf-8")
         css = (ROOT / "ui" / "desktop" / "desktop.css").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "desktop" / "desktop.js").read_text(encoding="utf-8")
         desk = (ROOT / "desktop_app.py").read_text(encoding="utf-8")
 
-        self.assertIn("desk171", html)
-        self.assertIn("desk171", desk)
-        self.assertIn("desktop.css?v=desk171", html)
-        self.assertIn("desktop.js?v=desk171", html)
+        self.assertIn("desk170", html)
+        self.assertIn("desk170", desk)
+        self.assertIn("desktop.css?v=desk170", html)
+        self.assertIn("desktop.js?v=desk170", html)
 
         plans = html.split('id="app-section-plans"', 1)[1].split(
             'id="app-section-manual"', 1

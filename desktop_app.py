@@ -3,11 +3,10 @@
 Run:
     .\\venv\\Scripts\\python.exe desktop_app.py
 
-KAN-525: Manual snip = native hollow ring. Never SetWindowRgn on WebView2.
-KAN-528: native ring drag + corner resize; KAN-530 tray stays glued to the hole.
-KAN-552: Look 4 tray + Note sheet = HTML Vacuum Ripple (exact Studio 17 CSS)
-via a *destroy-only* second pywebview window (never hide-reuse — that was the
-KAN-525 zombie class). GDI icon rail is no longer shown for Look 4 paint.
+KAN-525: Manual snip = native hollow ring + native TOOLWINDOW Look 4 *side*
+tray on the ring thread. No second WebView2 tray (hide-reuse zombie class).
+Never SetWindowRgn on WebView2.
+KAN-528: native ring/tray drag + corner resize; tray stays docked.
 """
 from __future__ import annotations
 
@@ -29,31 +28,17 @@ from plans.charter_snap import list_snap_targets, virtual_desktop_from_monitors
 
 HOST = "127.0.0.1"
 PORT = 8765
-DESK_V = "desk171"
+DESK_V = "desk170"
 URL = f"http://{HOST}:{PORT}/ui/desktop/index.html?v={DESK_V}"
-VACUUM_TRAY_URL = (
-    f"http://{HOST}:{PORT}/ui/desktop/charter_vacuum_tray.html?v={DESK_V}"
-)
 HEALTH = f"http://{HOST}:{PORT}/health"
 API = f"http://{HOST}:{PORT}/api"
 
-# Studio 17 Vacuum Ripple geometry (wow.css .w17).
-VACUUM_RAIL_W = 54
-VACUUM_SHEET_W = 248
-VACUUM_H = 388
-
 _main_window: Any = None
-_vacuum_win: Any = None
 _float_visible = False
 _float_session_id = ""
 _tray_side = "east"
 _tray_collapsed = False
 _paused = False
-_assist_on = False
-_mist_on = False
-_vacuum_note_open = False
-_vacuum_notes: list[Any] = []
-_vacuum_api: Any = None
 
 
 def _serve() -> None:
@@ -87,171 +72,6 @@ def _snap_context() -> tuple[dict[str, int], list[dict[str, Any]]]:
         from plans.charter_float import _screen_work_fallback
 
         return _screen_work_fallback(), []
-
-
-def _vacuum_notes_for_js(notes: list[Any] | None) -> list[dict[str, str]]:
-    """Newest-first rows with time/text for Vacuum Ripple sheet."""
-    items: list[dict[str, str]] = []
-    for raw in notes or []:
-        if isinstance(raw, dict):
-            text = str(raw.get("text") or "").strip()
-            at = str(raw.get("at") or "").strip()
-            if not text:
-                continue
-            # Prefer HH:MM when ISO-ish.
-            time_s = at[11:16] if len(at) >= 16 and at[10:11] == "T" else at[:8]
-            items.append({"time": time_s, "text": text, "at": at})
-        else:
-            s = str(raw or "").strip()
-            if s:
-                items.append({"time": "", "text": s, "at": ""})
-    items.reverse()
-    return items
-
-
-def _vacuum_geom(bbox: list[int]) -> dict[str, int | str | bool]:
-    virtual, monitors = _snap_context()
-    base = ring.dock_geom_for_bbox(
-        list(bbox),
-        virtual=virtual,
-        monitors=monitors,
-        side=_tray_side,
-        collapsed=_tray_collapsed,
-        note_open=_vacuum_note_open,
-    )
-    width = 44 if _tray_collapsed else VACUUM_RAIL_W
-    if _vacuum_note_open and not _tray_collapsed:
-        width = VACUUM_RAIL_W + VACUUM_SHEET_W
-    height = max(int(base.get("height") or VACUUM_H), VACUUM_H if _vacuum_note_open else 320)
-    return {
-        "x": int(base["x"]),
-        "y": int(base["y"]),
-        "width": int(width),
-        "height": int(height),
-        "side": str(base.get("side") or _tray_side),
-        "note_open": bool(_vacuum_note_open),
-        "host": "vacuum_webview",
-        "placement": "side",
-    }
-
-
-def _vacuum_push_state(*, focus: bool = False) -> None:
-    win = _vacuum_win
-    if win is None:
-        return
-    payload = {
-        "note_open": bool(_vacuum_note_open),
-        "pause": bool(_paused),
-        "assist": bool(_assist_on),
-        "mist": bool(_mist_on),
-        "notes": _vacuum_notes,
-        "focus": bool(focus),
-    }
-    try:
-        win.evaluate_js(
-            "window.__vacuumApply && window.__vacuumApply("
-            + json.dumps(payload)
-            + ")"
-        )
-    except Exception:  # noqa: BLE001
-        pass
-
-
-def _vacuum_destroy() -> None:
-    global _vacuum_win
-    win = _vacuum_win
-    _vacuum_win = None
-    if win is None:
-        return
-    try:
-        win.destroy()
-    except Exception:  # noqa: BLE001
-        pass
-
-
-def _destroy_tray_chrome() -> None:
-    """Destroy Vacuum HTML tray + any leftover GDI tray (never hide-reuse)."""
-    _vacuum_destroy()
-    try:
-        ring.destroy_side_tray()
-    except Exception:  # noqa: BLE001
-        pass
-
-
-def _vacuum_place(bbox: list[int], *, fresh: bool = False) -> dict[str, Any]:
-    """Show Vacuum Ripple HTML tray (destroy+create when fresh — never hide-reuse)."""
-    global _vacuum_win, _vacuum_api
-    if fresh:
-        _vacuum_destroy()
-    geom = _vacuum_geom(bbox)
-    if _vacuum_win is None:
-        if _vacuum_api is None:
-            _vacuum_api = VacuumTrayApi()
-        _vacuum_win = webview.create_window(
-            title="Charter Tray",
-            url=VACUUM_TRAY_URL,
-            width=int(geom["width"]),
-            height=int(geom["height"]),
-            x=int(geom["x"]),
-            y=int(geom["y"]),
-            frameless=True,
-            easy_drag=False,
-            shadow=False,
-            on_top=True,
-            focus=True,
-            resizable=False,
-            background_color="#000000",
-            js_api=_vacuum_api,
-            min_size=(40, 40),
-        )
-    else:
-        try:
-            _vacuum_win.resize(int(geom["width"]), int(geom["height"]))
-            _vacuum_win.move(int(geom["x"]), int(geom["y"]))
-            _vacuum_win.on_top = True
-            try:
-                _vacuum_win.show()
-            except Exception:  # noqa: BLE001
-                pass
-        except Exception as exc:  # noqa: BLE001
-            return {"status": "error", "error": "vacuum_place_failed", "message": str(exc)[:120]}
-    _vacuum_push_state(focus=bool(_vacuum_note_open))
-    return {"status": "ok", "geometry": geom, **geom}
-
-
-def _vacuum_set_note(open_: bool) -> None:
-    global _vacuum_note_open
-    _vacuum_note_open = bool(open_)
-    bbox = ring.get_capture_bbox()
-    _vacuum_place(bbox, fresh=False)
-    if _vacuum_note_open:
-        _on_note_panel_open()
-    _vacuum_push_state(focus=_vacuum_note_open)
-
-
-class VacuumTrayApi:
-    """JS bridge for charter_vacuum_tray.html (KAN-552 Vacuum Ripple)."""
-
-    def tray_ready(self) -> dict[str, Any]:
-        _vacuum_push_state(focus=False)
-        return {"status": "ok"}
-
-    def tray_verb(self, verb: str = "") -> dict[str, Any]:
-        v = str(verb or "").strip().lower()
-        if v == "note":
-            _vacuum_set_note(not _vacuum_note_open)
-            return {"status": "ok", "note_open": _vacuum_note_open}
-        _on_tray_verb(v)
-        _vacuum_push_state()
-        return {"status": "ok", "verb": v}
-
-    def note_close(self) -> dict[str, Any]:
-        _vacuum_set_note(False)
-        return {"status": "ok", "note_open": False}
-
-    def note_save(self, text: str = "") -> dict[str, Any]:
-        _on_note_panel_save(str(text or ""))
-        return {"status": "ok"}
 
 
 def _notify_main(js: str) -> None:
@@ -317,31 +137,36 @@ def _emit_float_event(
 
 
 def _place_chrome(bbox: list[int], *, fresh_tray: bool = False) -> dict[str, Any]:
-    """Show hollow ring + Vacuum Ripple HTML tray beside bbox.
+    """Show ring + side tray beside bbox.
 
-    Start/Resume use fresh_tray=True (destroy+create HTML tray — never hide-reuse).
-    Drag/nudge/resize re-places the existing vacuum window.
+    Start/Resume use fresh_tray=True (Destroy+Create). Drag/nudge/resize
+    re-place the existing tray HWND so chrome does not flicker.
     """
+    virtual, monitors = _snap_context()
     ring_out = ring.set_capture_bbox(bbox, show=True)
-    # GDI Look 4 rail stays off — Vacuum Ripple HTML is the Accepted paint.
-    if fresh_tray:
-        try:
-            ring.destroy_side_tray()
-        except Exception:  # noqa: BLE001
-            pass
-    tray_out = _vacuum_place(list(bbox), fresh=bool(fresh_tray))
+    if fresh_tray or not int(ring.tray_state().get("hwnd") or 0):
+        tray_out = ring.show_side_tray(
+            side=_tray_side,
+            collapsed=_tray_collapsed,
+            virtual=virtual,
+            monitors=monitors,
+        )
+    else:
+        tray_out = ring.place_side_tray(virtual=virtual, monitors=monitors)
     return {"ring": ring_out, "dock": tray_out, "tray": tray_out}
 
 
 def _on_ring_geom(bbox: list[int]) -> None:
-    """Persist hole after native drag/resize; keep Vacuum tray glued."""
+    """Persist hole after native drag/resize (KAN-528 / KAN-530 / KAN-532 tips)."""
     global _tray_side
     sid = _float_session_id
-    if isinstance(bbox, (list, tuple)) and len(bbox) == 4 and _float_visible:
-        try:
-            _vacuum_place([int(v) for v in bbox], fresh=False)
-        except Exception:  # noqa: BLE001
-            pass
+    # Keep Python-side tray preference in sync when native flips east/west.
+    try:
+        st = ring.tray_state()
+        if st.get("side"):
+            _tray_side = ring.normalize_tray_side(st.get("side"))
+    except Exception:  # noqa: BLE001
+        pass
     if not sid or not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
         return
     try:
@@ -372,22 +197,25 @@ def _session_id_or_open() -> str:
 
 
 def _on_note_panel_open() -> None:
-    """KAN-536 / KAN-552: load session notes into Vacuum Ripple Note sheet."""
-    global _vacuum_notes, _vacuum_note_open
+    """KAN-536 CR: load session notes into the tray expand panel."""
     sid = _session_id_or_open()
     if not sid:
         try:
             ring.flash_tip("Note failed — no open session")
         except Exception:  # noqa: BLE001
             pass
-        _vacuum_note_open = False
-        _vacuum_push_state()
+        try:
+            ring.toggle_note_panel(False)
+        except Exception:  # noqa: BLE001
+            pass
         return
     data = _api_json("GET", f"/manual-sessions/{sid}")
     sess = (data or {}).get("session") or {}
     notes = sess.get("notes") if isinstance(sess, dict) else None
-    _vacuum_notes = _vacuum_notes_for_js(notes if isinstance(notes, list) else [])
-    _vacuum_push_state(focus=True)
+    try:
+        ring.set_note_panel_notes(notes if isinstance(notes, list) else [])
+    except Exception:  # noqa: BLE001
+        pass
     _emit_float_event(
         "note",
         sid,
@@ -397,8 +225,7 @@ def _on_note_panel_open() -> None:
 
 
 def _on_note_panel_save(text: str) -> None:
-    """Save from Vacuum Ripple Note sheet (does not need Manual window)."""
-    global _vacuum_notes
+    """Save from native Note expand panel (does not need Manual window)."""
     sid = _session_id_or_open()
     body = str(text or "").strip()
     if not sid:
@@ -433,14 +260,9 @@ def _on_note_panel_save(text: str) -> None:
     sess = (out or {}).get("session") or {}
     notes = sess.get("notes") if isinstance(sess, dict) else []
     n = len(notes) if isinstance(notes, list) else 0
-    _vacuum_notes = _vacuum_notes_for_js(notes if isinstance(notes, list) else [])
-    _vacuum_push_state(focus=False)
     try:
-        win = _vacuum_win
-        if win is not None:
-            win.evaluate_js(
-                "var t=document.getElementById('note-ta'); if(t) t.value='';"
-            )
+        ring.set_note_panel_notes(notes if isinstance(notes, list) else [])
+        ring.clear_note_panel_input()
         ring.flash_tip(f"Note saved · {n}", ms=1600)
     except Exception:  # noqa: BLE001
         pass
@@ -453,20 +275,20 @@ def _on_note_panel_save(text: str) -> None:
 
 
 def _on_tray_verb(verb: str) -> None:
-    """Tray button → session actions (Vacuum HTML or legacy)."""
-    global _paused, _tray_collapsed, _float_visible, _assist_on, _mist_on
-    global _vacuum_note_open
+    """Native tray button → session actions (runs on worker thread)."""
+    global _paused, _tray_collapsed, _float_visible
     sid = _float_session_id
     v = str(verb or "").strip().lower()
 
     if v == "toggle":
         _tray_collapsed = not _tray_collapsed
-        if _tray_collapsed:
-            _vacuum_note_open = False
-        try:
-            _vacuum_place(ring.get_capture_bbox(), fresh=False)
-        except Exception:  # noqa: BLE001
-            pass
+        virtual, monitors = _snap_context()
+        ring.set_tray_prefs(
+            collapsed=_tray_collapsed,
+            side=_tray_side,
+            virtual=virtual,
+            monitors=monitors,
+        )
         return
 
     if not sid:
@@ -526,7 +348,6 @@ def _on_tray_verb(verb: str) -> None:
         if isinstance(sess, dict) and "paused" in sess:
             nxt = bool(sess.get("paused"))
         _paused = bool(nxt)
-        _vacuum_push_state()
         ring.set_toggle_flags(pause=_paused)
         if _paused:
             tip = "Paused"
@@ -566,7 +387,7 @@ def _on_tray_verb(verb: str) -> None:
         tip_flash = ""
         try:
             ring.hide_ring()
-            _destroy_tray_chrome()
+            ring.destroy_side_tray()
             time.sleep(0.12)
             out = _api_json(
                 "POST",
@@ -632,36 +453,29 @@ def _on_tray_verb(verb: str) -> None:
                     pass
         return
 
-    # Note verb is handled by VacuumTrayApi.tray_verb → _vacuum_set_note.
+    # Note verb is handled on the ring thread (expand panel) — see
+    # ring.set_note_callbacks / _on_note_panel_*.
 
     if v == "assist":
-        nxt = not _assist_on
+        st = ring.tray_state()
+        nxt = not bool(st.get("assist"))
         _api_json(
             "POST",
             f"/manual-sessions/{sid}/toggles",
             {"agent_assist": nxt},
         )
-        _assist_on = bool(nxt)
-        try:
-            ring.set_toggle_flags(assist=_assist_on)
-        except Exception:  # noqa: BLE001
-            pass
-        _vacuum_push_state()
+        ring.set_toggle_flags(assist=nxt)
         return
 
     if v == "mist":
-        nxt = not _mist_on
+        st = ring.tray_state()
+        nxt = not bool(st.get("mist"))
         _api_json(
             "POST",
             f"/manual-sessions/{sid}/toggles",
             {"armed_mist": nxt},
         )
-        _mist_on = bool(nxt)
-        try:
-            ring.set_toggle_flags(mist=_mist_on)
-        except Exception:  # noqa: BLE001
-            pass
-        _vacuum_push_state()
+        ring.set_toggle_flags(mist=nxt)
         return
 
     if v == "end":
@@ -770,7 +584,7 @@ class DesktopApi:
             if dock_out.get("status") != "ok":
                 try:
                     ring.hide_ring()
-                    _destroy_tray_chrome()
+                    ring.destroy_side_tray()
                 except Exception:  # noqa: BLE001
                     pass
                 _float_visible = False
@@ -831,8 +645,8 @@ class DesktopApi:
         except Exception:  # noqa: BLE001
             pass
         try:
-            # Destroy — never hide-reuse tray (KAN-525 / KAN-552).
-            _destroy_tray_chrome()
+            # Destroy — never hide-reuse tray HWND (KAN-525).
+            ring.destroy_side_tray()
         except Exception:  # noqa: BLE001
             pass
         _float_visible = False
@@ -915,7 +729,7 @@ class DesktopApi:
         bbox = ring.get_capture_bbox()
         try:
             ring.hide_ring()
-            _destroy_tray_chrome()
+            ring.destroy_side_tray()
             time.sleep(0.12)
         except Exception as exc:  # noqa: BLE001
             return {
@@ -998,8 +812,7 @@ def main() -> int:
         background_color="#000000",
         js_api=api,
     )
-    # Charter Frame stays single main window; Vacuum tray is a destroy-only
-    # second window created on Start (KAN-552) — never hide-reuse (KAN-525).
+    # KAN-525: no second pywebview Charter Frame window (taskbar ghost class).
     webview.start()
     try:
         ring.destroy_ring()
